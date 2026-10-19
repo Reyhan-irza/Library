@@ -23,7 +23,7 @@ export default function AppModal({ open, onClose, title, children, scrollable = 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-slate-950/48"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -32,16 +32,12 @@ export default function AppModal({ open, onClose, title, children, scrollable = 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: "spring", stiffness: 320, damping: 30 }}
-            className={`relative bg-card border border-border/50 rounded-3xl shadow-2xl w-full max-w-md ${
-              scrollable ? "max-h-[90vh] overflow-y-auto" : "overflow-hidden"
-            }`}
+            className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border border-border bg-card shadow-[0_18px_50px_rgba(34,48,42,0.18)]"
           >
             <div
-              className={`flex items-center justify-between p-5 border-b border-border/50 ${
-                scrollable ? "sticky top-0 bg-card z-10" : ""
-              }`}
+              className="sticky top-0 z-10 flex items-center justify-between border-b border-border/50 bg-card p-4 sm:p-5"
             >
-              <h2 className="text-sm font-bold text-foreground" style={{ fontFamily: "'Outfit', sans-serif" }}>
+                <h2 className="text-sm font-bold text-foreground font-heading">
                 {title}
               </h2>
               <button
@@ -52,7 +48,7 @@ export default function AppModal({ open, onClose, title, children, scrollable = 
                 <X size={15} />
               </button>
             </div>
-            <div className="p-5">{children}</div>
+            <div className="p-4 sm:p-5">{children}</div>
           </motion.div>
         </div>
       )}

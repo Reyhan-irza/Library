@@ -192,7 +192,7 @@ export function PrivacyBook({
             transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 280, damping: 14 }}
             className="pointer-events-none absolute -right-1 -top-1 z-20 text-[13px] font-black text-amber-400"
           >
-            {expression === "busy" ? "· · ·" : "✦"}
+             {expression === "busy" ? "· · ·" : "•"}
           </motion.div>
         )}
       </AnimatePresence>

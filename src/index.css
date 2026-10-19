@@ -1174,6 +1174,46 @@ body:has(.landing-shell)::before {
     var(--landing-deep) !important;
 }
 
+.landing-shell .landing-cta .landing-cta-heading {
+  color: #eff7ef;
+  max-width: 14ch;
+  text-wrap: balance;
+}
+
+.landing-shell .landing-cta-visual {
+  isolation: isolate;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.landing-shell .landing-cta-visual::before {
+  border: 1px solid rgba(181, 214, 187, 0.28);
+  border-radius: 50%;
+  content: "";
+  height: 17rem;
+  position: absolute;
+  right: -6rem;
+  top: -6rem;
+  width: 17rem;
+  z-index: -1;
+}
+
+.landing-shell .landing-cta-visual-card {
+  background: rgba(23, 61, 52, 0.82);
+  border: 1px solid rgba(181, 214, 187, 0.34);
+  box-shadow: 0 18px 46px rgba(5, 27, 21, 0.24);
+  backdrop-filter: blur(12px);
+}
+
+.landing-shell .landing-cta-step {
+  transition: background-color 220ms ease, transform 220ms ease;
+}
+
+.landing-shell .landing-cta-step:hover {
+  background-color: rgba(181, 214, 187, 0.08);
+  transform: translateX(3px);
+}
+
 .landing-shell footer {
   background: var(--landing-paper-raised);
 }
@@ -1251,5 +1291,11 @@ body:has(.landing-shell)::before {
 
   .landing-shell .landing-workflow-panel {
     min-height: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-shell .landing-cta-step {
+    transition: none;
   }
 }

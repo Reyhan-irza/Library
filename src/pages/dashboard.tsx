@@ -51,16 +51,16 @@ function StatCard({ icon: Icon, label, value, sub, colorClass, glowClass }: {
   colorClass: string; glowClass: string;
 }) {
   return (
-    <motion.div variants={item} className={cn("glass rounded-3xl p-5 shadow-card card-lift transition-all duration-300", glowClass)}>
-      <div className="flex items-start justify-between mb-3">
-        <div className={cn("w-10 h-10 rounded-2xl flex items-center justify-center", colorClass)}>
+    <motion.div variants={item} className={cn("min-w-0 border-b border-border bg-card/45 px-3 py-4 transition-colors duration-200 hover:bg-card", glowClass)}>
+      <div className="flex items-center justify-between mb-3">
+        <div className={cn("w-8 h-8 rounded-md flex items-center justify-center", colorClass)}>
           <Icon size={18} className="text-current" />
         </div>
       </div>
-      <p className="text-2xl font-extrabold text-foreground font-heading">
+      <p className="text-xl font-bold text-foreground font-heading">
         {typeof value === "number" ? <NumericValue value={value} /> : value}
       </p>
-      <p className="text-xs font-medium text-muted-foreground mt-0.5">{label}</p>
+      <p className="text-[11px] font-medium text-muted-foreground mt-0.5">{label}</p>
       {sub && <p className="text-[10px] text-muted-foreground/70 mt-1">{sub}</p>}
     </motion.div>
   );
@@ -76,17 +76,18 @@ export default function DashboardPage() {
   const chartInView = useInView(chartRef, { once: true, margin: "-50px" });
 
   return (
-    <div className="space-y-6">
+    <div className="app-page space-y-7">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-2xl font-extrabold gradient-text font-heading">
+        <p className="vireon-page-kicker">Ruang kerja / hari ini</p>
+        <h1 className="vireon-page-title mt-1">
           Dashboard
         </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Ringkasan aktivitas Vireon Library</p>
+        <p className="text-sm text-muted-foreground mt-1">Ringkasan yang membantu tim perpustakaan melihat apa yang perlu ditindaklanjuti.</p>
       </motion.div>
 
       {/* Stats */}
       <motion.div variants={container} initial="hidden" animate="show"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-7">
+        className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-border py-1 md:grid-cols-4 xl:grid-cols-7">
         <StatCard icon={BookOpen} label="Total Buku" value={stats?.totalBooks ?? 0}
           colorClass="bg-primary/12 text-primary" glowClass="card-glow-green" />
         <StatCard icon={Users} label="Anggota" value={stats?.totalMembers ?? 0}
@@ -107,12 +108,12 @@ export default function DashboardPage() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.12 }}
-        className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-background/60 p-3"
+        className="flex flex-wrap items-center gap-2 border-b border-border pb-5"
       >
-        <span className="mr-1 text-xs font-bold text-muted-foreground">Aksi cepat</span>
-        <Link href="/borrowings" className="rounded-xl bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-primary-foreground">Review request</Link>
-        <Link href="/borrowings" className="rounded-xl bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-primary-foreground">Input peminjaman</Link>
-        <Link href="/books" className="rounded-xl bg-primary/10 px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-primary-foreground">Tambah buku</Link>
+        <span className="mr-2 text-xs font-bold text-foreground">Aksi cepat</span>
+        <Link href="/borrowings" className="border border-primary/35 px-3 py-2 text-xs font-bold text-primary transition hover:bg-primary hover:text-primary-foreground">Review request</Link>
+        <Link href="/borrowings" className="border border-border bg-card px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/40 hover:text-primary">Input peminjaman</Link>
+        <Link href="/books" className="border border-border bg-card px-3 py-2 text-xs font-bold text-foreground transition hover:border-primary/40 hover:text-primary">Tambah buku</Link>
       </motion.div>
 
       {/* Chart + Top Books */}
@@ -122,7 +123,7 @@ export default function DashboardPage() {
           initial={{ opacity: 0, y: 20 }}
           animate={chartInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
           transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
-          className="lg:col-span-2 glass rounded-3xl p-5 shadow-card card-lift"
+          className="min-w-0 lg:col-span-2 border border-border bg-card p-5 shadow-card"
         >
           <h2 className="text-sm font-bold text-foreground mb-4 font-heading">
             Tren Peminjaman (6 Bulan)
@@ -131,12 +132,8 @@ export default function DashboardPage() {
             <AreaChart data={chart ?? []} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
               <defs>
                 <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(161 50% 35%)" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="hsl(161 50% 35%)" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(175 84% 30%)" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="hsl(175 84% 30%)" stopOpacity={0} />
+                  <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.12} />
+                  <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.5} />
@@ -147,14 +144,14 @@ export default function DashboardPage() {
                 labelStyle={{ fontWeight: 600, color: "hsl(var(--foreground))" }}
               />
               <Area type="monotone" dataKey="borrowed" name="Dipinjam" stroke="hsl(161 50% 35%)" fill="url(#gb)" strokeWidth={2} dot={false} />
-              <Area type="monotone" dataKey="returned" name="Dikembalikan" stroke="hsl(175 84% 30%)" fill="url(#gr)" strokeWidth={2} dot={false} />
+              <Area type="monotone" dataKey="returned" name="Dikembalikan" stroke="hsl(var(--muted-foreground))" fill="transparent" strokeWidth={1.5} dot={false} />
             </AreaChart>
           </ResponsiveContainer>
         </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
-          className="glass rounded-3xl p-5 shadow-card"
+          className="min-w-0 border border-border bg-card p-5 shadow-card"
         >
           <h2 className="text-sm font-bold text-foreground mb-4 font-heading">
             Buku Terpopuler
@@ -184,7 +181,7 @@ export default function DashboardPage() {
       {/* Recent Activities */}
       <motion.div
         initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}
-        className="glass rounded-3xl p-5 shadow-card"
+        className="min-w-0 border border-border bg-card p-5 shadow-card"
       >
         <div className="flex items-center gap-2 mb-4">
           <Activity size={15} className="text-primary" />

@@ -55,7 +55,7 @@ export default function RacksPage() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold gradient-text font-heading">Rak Buku</h1>
+          <h1 className="vireon-page-title">Rak Buku</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{racks.length} rak terdaftar</p>
         </div>
         <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => setShowAdd(true)}

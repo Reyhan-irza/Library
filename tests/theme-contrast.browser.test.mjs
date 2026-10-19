@@ -230,12 +230,16 @@ function themeSnapshot() {
     "/borrowings": 'input[placeholder*="Cari kode request"]',
     "/members": '[data-testid="input-search-members"]',
   }[window.location.pathname];
-  const input = (routeInputSelector && pageRoot?.querySelector(routeInputSelector))
-    || root.querySelector("main > header input");
+  const pageInput = routeInputSelector && pageRoot?.querySelector(routeInputSelector);
+  const globalSearchButton = root.querySelector(
+    'main > header button[data-testid="button-global-search-desktop"]',
+  );
+  const input = pageInput || globalSearchButton;
+  const inputText = pageInput || globalSearchButton?.querySelector("span");
   const badge = [...root.querySelectorAll("[class]")]
     .find(element => element.classList.contains("dark:text-amber-400"));
 
-  if (!title || !secondary || !sidebar || !header || !card || !input) return null;
+  if (!title || !secondary || !sidebar || !header || !card || !input || !inputText) return null;
 
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -295,6 +299,10 @@ function themeSnapshot() {
   const headingBackground = effectiveBackground(title);
   const secondaryBackground = effectiveBackground(secondary);
   const inputBackground = effectiveBackground(input);
+  const inputTextColor = getComputedStyle(inputText).color;
+  const inputPlaceholderColor = pageInput
+    ? getComputedStyle(pageInput, "::placeholder").color
+    : inputTextColor;
   const badgeBackground = badge ? effectiveBackground(badge) : null;
 
   return {
@@ -309,10 +317,10 @@ function themeSnapshot() {
     secondaryColor: getComputedStyle(secondary).color,
     secondaryContrast: contrastRatio(getComputedStyle(secondary).color, secondaryBackground),
     inputSurface: surface(input),
-    inputColor: getComputedStyle(input).color,
-    inputPlaceholderColor: getComputedStyle(input, "::placeholder").color,
-    inputContrast: contrastRatio(getComputedStyle(input).color, inputBackground),
-    inputPlaceholderContrast: contrastRatio(getComputedStyle(input, "::placeholder").color, inputBackground),
+    inputColor: inputTextColor,
+    inputPlaceholderColor,
+    inputContrast: contrastRatio(inputTextColor, inputBackground),
+    inputPlaceholderContrast: contrastRatio(inputPlaceholderColor, inputBackground),
     badgeColor: badge ? getComputedStyle(badge).color : null,
     badgeSurface: badge ? surface(badge) : null,
     badgeContrast: badge ? contrastRatio(getComputedStyle(badge).color, badgeBackground) : null,
@@ -525,6 +533,20 @@ test("admin pages keep readable colors in light and dark themes", {
     }
   }
 
+  await navigateTo("/dashboard");
+  await cdp.evaluate(
+    `document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true }))`,
+  );
+  await waitForBrowser(
+    cdp,
+    `Boolean(document.querySelector('[data-testid="input-global-search"]'))`,
+    "the global search dialog to open from Ctrl+K",
+  );
+  const searchDialogInput = await cdp.evaluate(
+    `document.querySelector('[data-testid="input-global-search"]')?.getAttribute("aria-label")`,
+  );
+  assert.equal(searchDialogInput, "Cari buku, anggota, atau kategori", "the opened search input should be accessible");
+
   await cdp.evaluate(`localStorage.removeItem("perpus_user"); history.pushState({}, "", "/")`);
   await waitForBrowser(
     cdp,
@@ -574,6 +596,151 @@ test("admin pages keep readable colors in light and dark themes", {
   assert.ok(
     landingHeading.contrast >= 4.5,
     `the landing catalog title contrast was ${landingHeading.contrast}:1 (${landingHeading.textColor} on ${landingHeading.backgroundColor})`,
+  );
+
+  await waitForBrowser(
+    cdp,
+    `Boolean(document.querySelector('[data-testid="landing-cta-heading"]') && document.querySelector('[data-testid="landing-cta-visual"]'))`,
+    "the landing CTA heading and workflow visual",
+  );
+  for (const viewport of [{ width: 812, height: 379 }, { width: 390, height: 844 }]) {
+    await cdp.command("Emulation.setDeviceMetricsOverride", {
+      ...viewport,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await sleep(150);
+    await cdp.evaluate(
+      `document.querySelector('[data-testid="landing-cta-heading"]').scrollIntoView({ block: "center" })`,
+    );
+    await sleep(900); // Let the CTA scroll-linked layers settle before measuring the layout.
+    const ctaSnapshot = await cdp.evaluate(`(() => {
+      const title = document.querySelector('[data-testid="landing-cta-heading"]');
+      const section = title?.closest(".landing-cta");
+      const visual = document.querySelector('[data-testid="landing-cta-visual"]');
+      if (!title || !section || !visual) return null;
+
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      const channels = color => {
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map(Number);
+      };
+      const backgroundColor = getComputedStyle(section).backgroundColor;
+      const fallbackBackground = getComputedStyle(document.querySelector(".landing-shell"))
+        .getPropertyValue("--landing-deep").trim();
+      const background = channels(
+        backgroundColor === "rgba(0, 0, 0, 0)" ? fallbackBackground : backgroundColor,
+      );
+      const foreground = channels(getComputedStyle(title).color);
+      const luminance = ([red, green, blue]) => {
+        const linear = channel => {
+          const value = channel / 255;
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+      };
+      const first = luminance(foreground);
+      const second = luminance(background);
+      const titleRect = title.getBoundingClientRect();
+      const visualRect = visual.getBoundingClientRect();
+
+      return {
+        color: getComputedStyle(title).color,
+        contrast: (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05),
+        titleLeft: titleRect.left,
+        titleRight: titleRect.right,
+        visualLeft: visualRect.left,
+        visualRight: visualRect.right,
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+      };
+    })()`);
+    assert.ok(ctaSnapshot, `the CTA should render at ${viewport.width}px`);
+    assert.ok(
+      ctaSnapshot.contrast >= 4.5,
+      `CTA heading contrast was ${ctaSnapshot.contrast}:1 at ${viewport.width}px (${ctaSnapshot.color})`,
+    );
+    assert.ok(
+      ctaSnapshot.titleLeft >= 0 && ctaSnapshot.titleRight <= viewport.width,
+      `CTA heading was clipped at ${viewport.width}px: ${JSON.stringify(ctaSnapshot)}`,
+    );
+    assert.ok(
+      ctaSnapshot.visualLeft >= 0 && ctaSnapshot.visualRight <= viewport.width,
+      `CTA visual was clipped at ${viewport.width}px: ${JSON.stringify(ctaSnapshot)}`,
+    );
+    assert.ok(
+      ctaSnapshot.documentWidth <= viewport.width + 1,
+      `the landing page overflowed horizontally at ${viewport.width}px: ${JSON.stringify(ctaSnapshot)}`,
+    );
+  }
+
+  await cdp.command("Emulation.setDeviceMetricsOverride", {
+    width: 812,
+    height: 379,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await cdp.evaluate(`document.querySelector("#how").scrollIntoView({ block: "start" })`);
+  await sleep(900);
+  const workflowProgressAtStart = await cdp.evaluate(`(() => {
+    const progress = document.querySelector("[data-gsap-workflow-progress]");
+    if (!progress) return null;
+    const transform = getComputedStyle(progress).transform;
+    return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).a;
+  })()`);
+  await cdp.evaluate(`(() => {
+    const section = document.querySelector("#how");
+    const bottom = section.getBoundingClientRect().top + window.scrollY + section.offsetHeight;
+    window.scrollTo(0, bottom - window.innerHeight * 0.05);
+  })()`);
+  await sleep(900); // Scrubbed triggers intentionally settle after the scroll position changes.
+  const workflowProgressAtEnd = await cdp.evaluate(`(() => {
+    const progress = document.querySelector("[data-gsap-workflow-progress]");
+    if (!progress) return null;
+    const transform = getComputedStyle(progress).transform;
+    return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).a;
+  })()`);
+  assert.ok(workflowProgressAtStart !== null && workflowProgressAtEnd !== null);
+  assert.ok(
+    workflowProgressAtEnd > workflowProgressAtStart + 0.2,
+    `the unpinned tablet workflow should track scroll progress (${workflowProgressAtStart} → ${workflowProgressAtEnd})`,
+  );
+  await cdp.evaluate(`document.querySelector("#how").scrollIntoView({ block: "start" })`);
+  await sleep(900);
+  const workflowProgressAfterReverse = await cdp.evaluate(`(() => {
+    const progress = document.querySelector("[data-gsap-workflow-progress]");
+    if (!progress) return null;
+    const transform = getComputedStyle(progress).transform;
+    return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).a;
+  })()`);
+  assert.ok(
+    workflowProgressAfterReverse < workflowProgressAtEnd - 0.2,
+    `the workflow progress should move back when scrolling in reverse (${workflowProgressAtEnd} → ${workflowProgressAfterReverse})`,
+  );
+
+  await cdp.command("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  await sleep(200);
+  const reducedMotionState = await cdp.evaluate(`(() => {
+    const panel = document.querySelector("[data-gsap-workflow-panel]");
+    const title = document.querySelector('[data-testid="landing-cta-heading"]');
+    return {
+      panelOpacity: panel ? Number(getComputedStyle(panel).opacity) : null,
+      titleOpacity: title ? Number(getComputedStyle(title).opacity) : null,
+      panelVisible: Boolean(panel && panel.getBoundingClientRect().width > 0),
+      documentWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+    };
+  })()`);
+  assert.ok(reducedMotionState.panelVisible, "workflow content should remain visible with reduced motion");
+  assert.ok(reducedMotionState.panelOpacity >= 0.99, "reduced motion should not leave workflow cards faded");
+  assert.ok(reducedMotionState.titleOpacity >= 0.99, "reduced motion should keep the CTA heading visible");
+  assert.ok(
+    reducedMotionState.documentWidth <= reducedMotionState.viewportWidth + 1,
+    "reduced motion should not introduce horizontal page overflow",
   );
 
   assert.ok(dashboardBadgeContrast >= 4.5, "the dashboard status badge should remain readable in dark mode");

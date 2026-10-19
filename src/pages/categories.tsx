@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearch } from "wouter";
 import { motion } from "framer-motion";
 import { Plus, Search, FolderOpen, Loader2, Edit, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -33,14 +34,19 @@ function CategoryForm({ initial, onSubmit, loading }: { initial?: Partial<Catego
 }
 
 export default function CategoriesPage() {
+  const searchLocation = useSearch();
   const { data: categories = [], isLoading } = useListCategories();
   const createCategory = useCreateCategory();
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => new URLSearchParams(searchLocation).get("search") ?? "");
   const [showAdd, setShowAdd] = useState(false);
   const [editCat, setEditCat] = useState<Category | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSearch(new URLSearchParams(searchLocation).get("search") ?? "");
+  }, [searchLocation]);
 
   const filtered = categories.filter(c => !search || c.name.toLowerCase().includes(search.toLowerCase()));
 
@@ -57,7 +63,7 @@ export default function CategoriesPage() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold gradient-text font-heading">Kategori</h1>
+          <h1 className="vireon-page-title">Kategori</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{categories.length} kategori terdaftar</p>
         </div>
         <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => setShowAdd(true)}

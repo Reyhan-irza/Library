@@ -143,15 +143,13 @@ export function EmptyState({ variant, title, description, className }: EmptyStat
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.96, y: 10 }}
+      initial={false}
       animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
+      transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
       className={`flex flex-col items-center justify-center py-20 select-none ${className ?? ""}`}
     >
       <motion.div
         className="text-muted-foreground/40 mb-5"
-        animate={{ y: [0, -7, 0] }}
-        transition={{ duration: 3.8, repeat: Infinity, ease: "easeInOut" }}
       >
         <Illustration />
       </motion.div>

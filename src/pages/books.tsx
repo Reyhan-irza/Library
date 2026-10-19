@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useSearch } from "wouter";
 import { motion } from "framer-motion";
 import { Plus, Search, BookOpen, Edit, Trash2, Loader2, ImagePlus, X, UploadCloud, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
@@ -213,6 +214,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks }: {
 
 export default function BooksPage() {
   const LOW_STOCK_THRESHOLD = 1;
+  const searchLocation = useSearch();
   const { data: books = [], isLoading } = useListBooks();
   const { data: categories = [] } = useListCategories();
   const { data: racks = [] } = useListRacks();
@@ -223,13 +225,17 @@ export default function BooksPage() {
   const addFav = useAddFavorite();
   const removeFav = useRemoveFavorite();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => new URLSearchParams(searchLocation).get("search") ?? "");
   const [filterCat, setFilterCat] = useState<number | "">("");
   const [filterStatus, setFilterStatus] = useState<"" | "available" | "borrowed" | "low-stock">("");
   const [showAdd, setShowAdd] = useState(false);
   const [editBook, setEditBook] = useState<Book | null>(null);
   const [detailBook, setDetailBook] = useState<Book | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSearch(new URLSearchParams(searchLocation).get("search") ?? "");
+  }, [searchLocation]);
 
   const filtered = books.filter(b => {
     const q = search.toLowerCase();

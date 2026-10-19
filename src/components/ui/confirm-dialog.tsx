@@ -58,8 +58,7 @@ export default function ConfirmDialog({
                 />
               </div>
               <h3
-                className="text-sm font-bold text-foreground mb-1.5"
-                style={{ fontFamily: "'Outfit', sans-serif" }}
+                className="font-heading text-sm font-bold text-foreground mb-1.5"
               >
                 {title}
               </h3>

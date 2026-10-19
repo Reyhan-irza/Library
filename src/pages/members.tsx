@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearch } from "wouter";
 import { motion } from "framer-motion";
 import {
   Plus, Search, Users, Loader2, Edit, Trash2, BookOpen, CircleDollarSign,
@@ -71,8 +72,8 @@ function MemberMetric({ icon: Icon, label, value, tone }: {
 }) {
   const tones = {
     primary: "bg-primary/10 text-primary",
-    amber: "bg-amber-500/10 text-amber-600",
-    rose: "bg-rose-500/10 text-rose-600",
+    amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
   };
   return (
     <div className="glass flex items-center gap-2.5 rounded-2xl p-3 shadow-card">
@@ -123,18 +124,18 @@ function MemberDetail({ member, borrowings, loading }: { member: Member; borrowi
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
         <div className="rounded-2xl bg-muted/60 p-3">
           <p className="text-lg font-extrabold text-foreground font-heading">{history.length}</p>
           <p className="mt-1 text-[10px] text-muted-foreground">Total riwayat</p>
         </div>
         <div className="rounded-2xl bg-amber-500/10 p-3">
-          <p className="text-lg font-extrabold text-amber-700 font-heading">{activeBorrowings.length}</p>
-          <p className="mt-1 text-[10px] text-amber-700/75">Masih berjalan</p>
+          <p className="text-lg font-extrabold text-amber-700 font-heading dark:text-amber-400">{activeBorrowings.length}</p>
+          <p className="mt-1 text-[10px] text-amber-700/75 dark:text-amber-400/75">Masih berjalan</p>
         </div>
         <div className="rounded-2xl bg-rose-500/10 p-3">
-          <p className="text-lg font-extrabold text-rose-700 font-heading">{formatCurrency(member.fine ?? 0)}</p>
-          <p className="mt-1 text-[10px] text-rose-700/75">Denda aktif</p>
+          <p className="text-lg font-extrabold text-rose-700 font-heading dark:text-rose-400">{formatCurrency(member.fine ?? 0)}</p>
+          <p className="mt-1 text-[10px] text-rose-700/75 dark:text-rose-400/75">Denda aktif</p>
         </div>
       </div>
 
@@ -171,13 +172,13 @@ function MemberDetail({ member, borrowings, loading }: { member: Member; borrowi
                       </div>
                     </div>
                     <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold ${
-                      isRejected ? "bg-rose-500/10 text-rose-600" : isOverdue ? "bg-amber-500/10 text-amber-700" : borrowing.status === "returned" ? "bg-emerald-500/10 text-emerald-700" : "bg-primary/10 text-primary"
+                      isRejected ? "bg-rose-500/10 text-rose-600 dark:text-rose-400" : isOverdue ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : borrowing.status === "returned" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-primary/10 text-primary"
                     }`}>
                       {borrowingStatusLabels[borrowing.status]}
                     </span>
                   </div>
                   {borrowing.fine && borrowing.fine > 0 ? (
-                    <p className="mt-2 pl-6 text-[10px] font-semibold text-rose-600">Denda: {formatCurrency(borrowing.fine)}</p>
+                    <p className="mt-2 pl-6 text-[10px] font-semibold text-rose-600 dark:text-rose-400">Denda: {formatCurrency(borrowing.fine)}</p>
                   ) : null}
                 </div>
               );
@@ -196,18 +197,23 @@ function MemberDetail({ member, borrowings, loading }: { member: Member; borrowi
 }
 
 export default function MembersPage() {
+  const searchLocation = useSearch();
   const { data: members = [], isLoading } = useListMembers();
   const { data: borrowings = [], isLoading: borrowingsLoading } = useListBorrowings();
   const createMember = useCreateMember();
   const updateMember = useUpdateMember();
   const deleteMember = useDeleteMember();
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => new URLSearchParams(searchLocation).get("search") ?? "");
   const [filter, setFilter] = useState<"" | "loans" | "fines">("");
   const [showAdd, setShowAdd] = useState(false);
   const [detailMember, setDetailMember] = useState<Member | null>(null);
   const [editMember, setEditMember] = useState<Member | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSearch(new URLSearchParams(searchLocation).get("search") ?? "");
+  }, [searchLocation]);
 
   const filtered = members.filter(m => {
     const q = search.toLowerCase();
@@ -255,11 +261,12 @@ export default function MembersPage() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold gradient-text font-heading">Anggota</h1>
+          <p className="vireon-page-kicker">Data / pembaca</p>
+          <h1 className="vireon-page-title mt-1">Anggota</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{members.length} anggota terdaftar</p>
         </div>
         <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => setShowAdd(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary text-primary-foreground text-sm font-bold shadow-sm shadow-primary/20 hover:bg-primary/90 transition-all btn-primary-glow">
+           className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary/90 transition-all btn-primary-glow">
           <Plus size={16} /> Tambah Anggota
         </motion.button>
       </motion.div>
@@ -284,7 +291,7 @@ export default function MembersPage() {
         <select
           value={filter}
           onChange={e => setFilter(e.target.value as typeof filter)}
-          className="h-10 rounded-xl border border-border bg-background/60 px-3 text-sm focus:outline-none focus:border-primary transition-colors"
+          className="h-10 w-full rounded-xl border border-border bg-background/60 px-3 text-sm focus:outline-none focus:border-primary transition-colors sm:w-auto"
           aria-label="Filter anggota"
           data-testid="select-filter-members"
         >
@@ -304,15 +311,16 @@ export default function MembersPage() {
             <motion.div key={m.id}
               initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.04, type: "spring", stiffness: 280, damping: 26 }}
-              className="glass rounded-2xl p-4 shadow-card card-lift flex items-center gap-4">
-               <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10">
-                 {m.photoUrl ? (
-                   <img src={m.photoUrl} alt={`Foto ${m.name}`} className="h-full w-full object-cover" />
-                 ) : (
-                   <span className="text-sm font-bold text-primary">{m.name.charAt(0).toUpperCase()}</span>
-                 )}
-              </div>
-              <div className="flex-1 min-w-0">
+              className="glass rounded-2xl p-4 shadow-card card-lift">
+              <div className="flex min-w-0 items-start gap-4">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10">
+                  {m.photoUrl ? (
+                    <img src={m.photoUrl} alt={`Foto ${m.name}`} className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-sm font-bold text-primary">{m.name.charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-foreground">{m.name}</p>
                  <p className="text-xs text-muted-foreground">
                    {m.studentId ? `NIS/NISN: ${m.studentId}` : m.memberNumber}
@@ -326,7 +334,8 @@ export default function MembersPage() {
                   <span>Bergabung: {formatDate(m.createdAt)}</span>
                 </div>
               </div>
-              <div className="flex gap-1">
+              </div>
+              <div className="mt-3 flex w-full gap-1 sm:ml-auto sm:mt-0 sm:w-auto">
                 <button
                   onClick={() => setDetailMember(m)}
                   className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary transition-all hover:bg-primary hover:text-primary-foreground"

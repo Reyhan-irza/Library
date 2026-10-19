@@ -1074,7 +1074,7 @@ function HowItWorksSection() {
       id="how"
       data-gsap-section
       data-gsap-pinned-workflow
-      className="landing-workflow-section relative scroll-mt-20 overflow-hidden border-y border-[#27453b]/12 bg-[#eef1eb] py-20 sm:py-28"
+      className="landing-workflow-section relative scroll-mt-20 overflow-hidden border-y border-[#27453b]/12 bg-[#eef1eb] py-16 sm:py-20 lg:py-24"
     >
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid items-center gap-10 lg:grid-cols-[0.72fr_1.28fr] lg:gap-16">
@@ -1310,7 +1310,7 @@ function FeaturesSection() {
   const reduced = useReducedMotion();
 
   return (
-    <section id="features" data-gsap-section className="relative scroll-mt-20 overflow-hidden bg-[#fbfaf6] py-20 sm:py-28">
+    <section id="features" data-gsap-section className="relative scroll-mt-20 overflow-hidden bg-[#fbfaf6] py-16 sm:py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-12 flex flex-col justify-between gap-5 border-b border-[#27453b]/15 pb-6 sm:flex-row sm:items-end">
           <motion.div {...fadeUpView(0, reduced ?? false)} className="max-w-xl">
@@ -1384,7 +1384,7 @@ function AboutSection() {
     <section
       id="about"
       data-gsap-section
-      className="relative scroll-mt-20 overflow-hidden bg-[#eef1eb] py-20 sm:py-28"
+      className="relative scroll-mt-20 overflow-hidden bg-[#eef1eb] py-16 sm:py-20 lg:py-24"
     >
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-24">
@@ -1446,45 +1446,92 @@ function AboutSection() {
 
 function CTASection() {
   const primaryCtaRef = useGsapMagnetic<HTMLDivElement>();
+  const workflowSteps = [
+    { number: "01", label: "Katalog", detail: "Buku dan stok", icon: BookOpen },
+    { number: "02", label: "Sirkulasi", detail: "Pinjam dan kembali", icon: ArrowLeftRight },
+    { number: "03", label: "Riwayat", detail: "Aktivitas mudah ditelusuri", icon: CheckCircle2 },
+  ];
 
   return (
     <section
       data-gsap-section
-      className="landing-cta relative overflow-hidden border-t border-[#b5d6bb]/15 py-20 sm:py-28"
-      style={{ background: "#285b4c" }}
+      className="landing-cta relative overflow-hidden border-t border-[#b5d6bb]/15 py-16 sm:py-20 lg:py-24"
     >
+      <div data-gsap-curtain aria-hidden="true" />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col items-start justify-between gap-10 lg:flex-row lg:items-end">
+        <div className="grid items-center gap-8 md:grid-cols-[minmax(0,1.1fr)_minmax(17rem,0.9fr)] lg:gap-16">
           <div data-gsap-cta-copy className="max-w-2xl">
-            <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#b5d6bb]">Ruang kerja VIREON</p>
-            <h2 className="text-[2.35rem] font-semibold leading-[1.04] tracking-[-0.05em] text-left text-[#f5f3ed] sm:text-[3.4rem]">
+            <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#b5d6bb]">
+              Ruang kerja VIREON
+            </p>
+            <h2
+              data-testid="landing-cta-heading"
+              className="landing-cta-heading text-[2.35rem] font-semibold leading-[1.04] tracking-[-0.05em] text-left text-[#f5f3ed] sm:text-[3.4rem]"
+            >
               Kelola perpustakaan tanpa kehilangan jejak.
             </h2>
             <p className="mt-5 max-w-xl text-[15px] leading-7 text-white/85">
               Katalog, sirkulasi, dan laporan berada di tempat yang sama — siap dipakai oleh tim perpustakaan.
             </p>
           </div>
-          <div
-            data-gsap-cta-actions
-            className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row"
-          >
-            <div ref={primaryCtaRef} className="inline-flex will-change-transform">
-              <Link
-                href="/login"
-                data-testid="link-cta-login"
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 bg-[#fbfaf6] px-6 py-3.5 text-[14px] font-semibold text-[#173d34] transition-[transform,background-color,box-shadow] hover:-translate-y-0.5 hover:bg-[#e8f3e9] hover:shadow-[0_10px_24px_rgba(4,24,19,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b5d6bb] focus-visible:ring-offset-2 focus-visible:ring-offset-[#285b4c]"
-              >
-                Masuk ke sistem
-                <ChevronRight className="w-4 h-4" />
-              </Link>
-            </div>
-            <button
-              onClick={() => scrollTo("features")}
-              data-testid="button-cta-features"
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 border border-white/40 px-5 py-3.5 text-[14px] font-medium text-white/90 transition-colors hover:border-white/75 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b5d6bb]"
+          <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
+            <div
+              data-gsap-cta-visual
+              data-testid="landing-cta-visual"
+              aria-hidden="true"
+              className="landing-cta-visual relative w-full"
             >
-              Lihat modul
-            </button>
+              <div className="landing-cta-visual-card relative overflow-hidden p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
+                  <span className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#b5d6bb]">
+                    VIREON / Alur kerja
+                  </span>
+                  <span className="shrink-0 font-mono text-[9px] text-white/55">03 langkah</span>
+                </div>
+                <div className="mt-2">
+                  {workflowSteps.map(({ number, label, detail, icon: Icon }) => (
+                    <div
+                      key={number}
+                      className="landing-cta-step grid grid-cols-[2rem_minmax(0,1fr)_1.25rem] items-center gap-3 border-b border-white/10 px-2 py-3 last:border-0"
+                    >
+                      <span className="font-mono text-[10px] text-[#b5d6bb]">{number}</span>
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-semibold text-[#eff7ef]">{label}</span>
+                        <span className="mt-0.5 block text-[11px] text-white/60">{detail}</span>
+                      </span>
+                      <Icon className="h-4 w-4 text-[#b5d6bb]" strokeWidth={1.7} aria-hidden="true" />
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 flex items-center gap-2 border-t border-white/15 pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-white/55">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#b5d6bb]" />
+                  Satu alur yang terhubung
+                </div>
+              </div>
+            </div>
+
+            <div
+              data-gsap-cta-actions
+              className="flex w-full flex-col items-stretch gap-3 sm:flex-row md:flex-col xl:flex-row"
+            >
+              <div ref={primaryCtaRef} className="inline-flex w-full will-change-transform xl:w-auto">
+                <Link
+                  href="/login"
+                  data-testid="link-cta-login"
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 bg-[#fbfaf6] px-6 py-3.5 text-[14px] font-semibold text-[#173d34] transition-[transform,background-color,box-shadow] hover:-translate-y-0.5 hover:bg-[#e8f3e9] hover:shadow-[0_10px_24px_rgba(4,24,19,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b5d6bb] focus-visible:ring-offset-2 focus-visible:ring-offset-[#285b4c] xl:w-auto"
+                >
+                  Masuk ke sistem
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              </div>
+              <button
+                onClick={() => scrollTo("features")}
+                data-testid="button-cta-features"
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 border border-white/40 px-5 py-3.5 text-[14px] font-medium text-white/90 transition-colors hover:border-white/75 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b5d6bb] xl:w-auto"
+              >
+                Lihat modul
+              </button>
+            </div>
           </div>
         </div>
       </div>

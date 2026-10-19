@@ -181,14 +181,14 @@ export default function LoginPage() {
 
   return (
     <div
-      className="min-h-[100dvh] flex flex-col lg:flex-row bg-[#fbfaf6] overflow-hidden"
+      className="min-h-[100dvh] flex flex-col lg:flex-row bg-[#f4f1e9] overflow-hidden"
       role="main"
     >
       {/* ══════════════════════════════════════════════════════════════════════
           LEFT — Form Panel
           ══════════════════════════════════════════════════════════════════════ */}
       <div
-        className="relative z-10 flex flex-1 flex-col overflow-hidden border-r border-slate-200/40 bg-[#f8faf7] shadow-[4px_0_24px_rgba(0,0,0,0.02)] lg:w-[480px] lg:max-w-[480px] lg:flex-none"
+        className="relative z-10 flex flex-1 flex-col overflow-hidden border-r border-[#d9d4c8] bg-[#f4f1e9] lg:w-[480px] lg:max-w-[480px] lg:flex-none"
         style={{
           backgroundImage:
             "radial-gradient(ellipse 85% 35% at 18% 8%, hsl(161 52% 44% / 0.08) 0%, transparent 72%), radial-gradient(ellipse 70% 45% at 100% 65%, hsl(194 56% 66% / 0.07) 0%, transparent 70%), linear-gradient(145deg, #fafcf9 0%, #f6faf7 100%)",
@@ -267,10 +267,10 @@ export default function LoginPage() {
           <div className="absolute -right-20 top-1/2 hidden h-64 w-64 -translate-y-1/2 rounded-full border border-emerald-900/[0.06] lg:block" aria-hidden="true" />
           <div className="absolute -right-8 top-1/2 hidden h-40 w-40 -translate-y-1/2 rounded-full border border-emerald-900/[0.06] lg:block" aria-hidden="true" />
 
-          <div className="w-full max-w-[360px] mx-auto lg:mx-0 lg:max-w-[400px] lg:bg-white lg:shadow-[0_4px_40px_-12px_rgba(0,0,0,0.08)] lg:border lg:border-slate-100 lg:rounded-[28px] lg:p-9 relative">
+           <div className="w-full max-w-[360px] mx-auto lg:mx-0 lg:max-w-[400px] lg:bg-[#faf8f2] lg:border lg:border-[#d9d4c8] lg:p-9 relative">
 
             {/* Desktop form top edge decorative highlight */}
-            <div className="hidden lg:block absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-t-[28px] opacity-80" />
+             <div className="hidden lg:block absolute top-0 inset-x-0 h-1 bg-[#2f5b4d] opacity-80" />
             <div className="absolute right-6 top-6 hidden text-[8px] font-bold uppercase tracking-[0.24em] text-slate-300 lg:block" aria-hidden="true">
               Access / 01
             </div>
@@ -294,7 +294,7 @@ export default function LoginPage() {
             <motion.div {...fadeUp(0.04, reduced)} className="mb-7">
               <div className="flex justify-between items-start mb-2">
                 <div
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-semibold mt-2 shadow-sm"
+                   className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#b9cbbb] text-[11px] font-semibold mt-2"
                   style={{
                     background: "hsl(161 52% 40% / 0.07)",
                     border: "1px solid hsl(161 52% 40% / 0.18)",
@@ -344,7 +344,7 @@ export default function LoginPage() {
             <motion.div
               layout
               {...fadeUp(0.07, reduced)}
-              className="relative mb-5 flex items-center gap-3 overflow-hidden rounded-2xl border border-emerald-900/[0.08] bg-emerald-50/45 px-3.5 py-2.5"
+              className="relative mb-5 flex items-center gap-3 overflow-hidden border-y border-emerald-900/[0.12] bg-emerald-50/35 px-3.5 py-2.5"
               aria-live="polite"
             >
               <motion.div
@@ -429,7 +429,7 @@ export default function LoginPage() {
                     required
                     aria-required="true"
                     aria-invalid={authError ? "true" : undefined}
-                    className="peer h-11 w-full rounded-xl border border-slate-200/80 bg-[#fdfcf9] pl-10 pr-10 text-[14px] text-slate-900 shadow-inner placeholder:text-slate-400 transition-all duration-150 focus:border-emerald-400/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/10 lg:bg-slate-50/50"
+                     className="peer h-11 w-full rounded-md border border-[#d4d0c5] bg-[#faf8f2] pl-10 pr-10 text-[14px] text-slate-900 placeholder:text-slate-400 transition-all duration-150 focus:border-emerald-500/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/10 lg:bg-[#f4f1e9]"
                   />
                   <AnimatePresence>
                     {emailLooksValid && (
@@ -477,7 +477,7 @@ export default function LoginPage() {
                     required
                     aria-required="true"
                     aria-invalid={authError ? "true" : undefined}
-                    className="peer h-11 w-full rounded-xl border border-slate-200/80 bg-[#fdfcf9] pl-10 pr-[52px] text-[14px] text-slate-900 shadow-inner placeholder:text-slate-400 transition-all duration-150 focus:border-emerald-400/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/10 lg:bg-slate-50/50"
+                     className="peer h-11 w-full rounded-md border border-[#d4d0c5] bg-[#faf8f2] pl-10 pr-[52px] text-[14px] text-slate-900 placeholder:text-slate-400 transition-all duration-150 focus:border-emerald-500/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/10 lg:bg-[#f4f1e9]"
                   />
                   <AnimatePresence>
                     {password.length > 0 && (
@@ -552,20 +552,19 @@ export default function LoginPage() {
                   disabled={!isSubmittable}
                   whileHover={reduced || !isSubmittable ? {} : { scale: 1.012 }}
                   whileTap={reduced || !isSubmittable ? {} : { scale: 0.982 }}
-                  className="w-full h-11 rounded-xl text-white text-[14px] font-semibold flex items-center justify-center gap-2.5 transition-all duration-200 disabled:opacity-55 disabled:cursor-not-allowed relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
+                   className="w-full h-11 rounded-md text-white text-[14px] font-semibold flex items-center justify-center gap-2.5 transition-all duration-200 disabled:opacity-55 disabled:cursor-not-allowed relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
                   style={{
-                    background: "linear-gradient(135deg, hsl(161 52% 34%) 0%, hsl(161 52% 26%) 100%)",
-                    boxShadow:
-                      "0 3px 7px rgba(15, 23, 42, 0.18), 0 0 0 1px hsl(161 52% 44% / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.16)",
+                     background: "hsl(161 36% 30%)",
+                     boxShadow: "0 1px 2px rgba(34, 48, 42, 0.18)",
                   }}
                   onMouseEnter={(e) => {
                     if (isSubmittable)
                       (e.currentTarget as HTMLButtonElement).style.background =
-                        "linear-gradient(135deg, hsl(161 52% 39%) 0%, hsl(161 52% 30%) 100%)";
+                         "hsl(161 36% 35%)";
                   }}
                   onMouseLeave={(e) => {
                     (e.currentTarget as HTMLButtonElement).style.background =
-                      "linear-gradient(135deg, hsl(161 52% 34%) 0%, hsl(161 52% 26%) 100%)";
+                       "hsl(161 36% 30%)";
                   }}
                 >
                   {!reduced && isSubmittable && !login.isPending && (

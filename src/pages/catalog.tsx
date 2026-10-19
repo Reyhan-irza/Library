@@ -56,7 +56,7 @@ export default function CatalogPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#fbfaf6] text-slate-900">
+    <main className="vireon-public-catalog min-h-screen bg-[#fbfaf6] text-slate-900">
       <header className="border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-emerald-700">
@@ -71,7 +71,8 @@ export default function CatalogPage() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         <div className="mb-8 max-w-2xl">
           <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-700">Public catalog / 01</p>
-          <h1 className="text-3xl font-extrabold tracking-[-0.03em] text-slate-950 sm:text-4xl">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700">Katalog / koleksi</p>
+          <h1 className="mt-2 font-editorial text-4xl font-medium tracking-[-0.04em] text-slate-950 sm:text-5xl">
             Temukan buku untuk ruang belajarmu.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-500 sm:text-base">

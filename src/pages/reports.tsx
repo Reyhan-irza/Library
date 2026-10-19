@@ -17,7 +17,7 @@ function StatCard({ icon: Icon, label, value, className }: { icon: React.Element
           <Icon size={16} className="text-primary" />
         </div>
         <div>
-          <p className="text-xl font-extrabold text-foreground" style={{ fontFamily: "'Outfit', sans-serif" }}>{value}</p>
+          <p className="font-heading text-xl font-extrabold text-foreground">{value}</p>
           <p className="text-xs text-muted-foreground">{label}</p>
         </div>
       </div>
@@ -47,7 +47,8 @@ export default function ReportsPage() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold gradient-text font-heading">Laporan</h1>
+          <p className="vireon-page-kicker">Analisis / ringkasan</p>
+          <h1 className="vireon-page-title mt-1">Laporan</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Statistik dan ringkasan Vireon Library</p>
         </div>
         <div className="flex gap-1 p-1 bg-muted rounded-xl">
@@ -72,8 +73,8 @@ export default function ReportsPage() {
       </motion.div>
 
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}
-        className="glass rounded-3xl p-5 shadow-card">
-        <h2 className="text-sm font-bold text-foreground mb-4" style={{ fontFamily: "'Outfit', sans-serif" }}>
+        className="border border-border bg-card p-5 shadow-card">
+        <h2 className="font-heading text-sm font-bold text-foreground mb-4">
           Grafik Peminjaman vs Pengembalian
         </h2>
         <ResponsiveContainer width="100%" height={240}>
@@ -84,9 +85,9 @@ export default function ReportsPage() {
             <Tooltip
               contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 12, fontSize: 12 }}
               labelStyle={{ fontWeight: 600, color: "hsl(var(--foreground))" }} />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
-            <Bar dataKey="borrowed" name="Dipinjam" fill="hsl(161 50% 35%)" radius={[6, 6, 0, 0]} />
-            <Bar dataKey="returned" name="Dikembalikan" fill="hsl(175 84% 30%)" radius={[6, 6, 0, 0]} />
+            <Legend wrapperStyle={{ fontSize: 11, color: "hsl(var(--muted-foreground))" }} />
+            <Bar dataKey="borrowed" name="Dipinjam" fill="hsl(var(--chart-1))" radius={[6, 6, 0, 0]} />
+            <Bar dataKey="returned" name="Dikembalikan" fill="hsl(var(--chart-2))" radius={[6, 6, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </motion.div>

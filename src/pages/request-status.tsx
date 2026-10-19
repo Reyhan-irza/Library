@@ -55,8 +55,8 @@ export default function RequestStatusPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#fbfaf6] text-slate-900">
-      <header className="border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
+    <main className="min-h-screen bg-[#f4f1e9] text-slate-900">
+      <header className="border-b border-[#d9d4c8] bg-[#f4f1e9]">
         <div className="mx-auto flex h-16 max-w-3xl items-center px-4 sm:px-6">
           <Link href="/catalog" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-emerald-700">
             <ArrowLeft className="h-4 w-4" /> Kembali ke katalog
@@ -66,7 +66,7 @@ export default function RequestStatusPage() {
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <div className="mx-auto max-w-xl">
           <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-700">Request status / 02</p>
-          <h1 className="text-3xl font-extrabold tracking-[-0.03em] text-slate-950">Cek Status Peminjaman</h1>
+          <h1 className="font-editorial text-4xl font-medium tracking-[-0.04em] text-slate-950">Cek Status Peminjaman</h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-500">
             Masukkan kode request dan NIS/NISN yang digunakan saat mengajukan peminjaman.
             Data hanya akan ditampilkan jika keduanya cocok.

@@ -65,9 +65,9 @@ function QueueMetric({
 }) {
   const toneClasses = {
     primary: "bg-primary/10 text-primary",
-    amber: "bg-amber-500/10 text-amber-600",
-    rose: "bg-rose-500/10 text-rose-600",
-    violet: "bg-violet-500/10 text-violet-600",
+    amber: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+    rose: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+    violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
   };
 
   return (
@@ -275,7 +275,8 @@ export default function BorrowingsPage() {
     <div className="space-y-5">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-extrabold gradient-text font-heading">Peminjaman</h1>
+          <p className="vireon-page-kicker">Sirkulasi / antrean</p>
+          <h1 className="vireon-page-title mt-1">Peminjaman</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{borrowings.filter((borrowing) => !["returned", "rejected", "cancelled"].includes(borrowing.status)).length} aktif</p>
         </div>
         <motion.button
@@ -331,7 +332,7 @@ export default function BorrowingsPage() {
       </div>
 
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.05 }} className="flex flex-wrap gap-2">
-        <div className="relative min-w-[200px] flex-1">
+        <div className="relative w-full min-w-0 flex-1 sm:min-w-[200px]">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             value={search}
@@ -360,9 +361,9 @@ export default function BorrowingsPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: index * 0.04, type: "spring", stiffness: 280, damping: 26 }}
                 className={cn(
-                  "glass flex flex-col gap-3 rounded-2xl p-4 shadow-card card-lift sm:flex-row sm:items-center sm:gap-4",
+                  "glass min-w-0 flex flex-col gap-3 rounded-2xl p-4 shadow-card card-lift sm:flex-row sm:items-center sm:gap-4",
                   borrowing.status === "pending" && "border-primary/20",
-                  needsAttention && "border-amber-400/50 bg-amber-500/[0.035]",
+                  needsAttention && "border-amber-400/50 bg-amber-500/[0.035] dark:border-amber-400/40 dark:bg-amber-500/[0.08]",
                 )}
               >
                 <div className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-primary/10">
@@ -389,7 +390,7 @@ export default function BorrowingsPage() {
                         <span>{borrowingTypeLabel[borrowing.borrowingType]}</span>
                         <span>{borrowing.quantity} eksemplar</span>
                         <span>{borrowing.borrowingMethod === "SELF_SERVICE" ? "Self-service" : "Admin-assisted"}</span>
-                        {needsAttention && <span className="font-semibold text-amber-600">Stok perlu dicek</span>}
+                        {needsAttention && <span className="font-semibold text-amber-600 dark:text-amber-400">Stok perlu dicek</span>}
                       </div>
                     </div>
                     <span className={cn("flex-shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold", config.className)}>{config.label}</span>
@@ -398,16 +399,16 @@ export default function BorrowingsPage() {
                     <span>{borrowing.status === "pending" ? "Diajukan" : "Pinjam"}: {formatDate(borrowing.borrowDate)}</span>
                     {borrowing.dueDate && <span>Jatuh tempo: {formatDate(borrowing.dueDate)}</span>}
                     {borrowing.returnDate && <span>Kembali: {formatDate(borrowing.returnDate)}</span>}
-                    {(borrowing.fine ?? 0) > 0 && <span className="font-semibold text-rose-500">Denda: Rp {borrowing.fine!.toLocaleString("id-ID")}</span>}
+                    {(borrowing.fine ?? 0) > 0 && <span className="font-semibold text-rose-500 dark:text-rose-400">Denda: Rp {borrowing.fine!.toLocaleString("id-ID")}</span>}
                   </div>
-                  {borrowing.rejectionReason && <p className="mt-1 text-[11px] text-rose-600">Alasan: {borrowing.rejectionReason}</p>}
+                  {borrowing.rejectionReason && <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">Alasan: {borrowing.rejectionReason}</p>}
                 </div>
                 {borrowing.status === "pending" ? (
                   <div className="flex w-full flex-shrink-0 gap-1.5 sm:w-auto">
                      <button onClick={() => { setApprovePhoto(null); setApproveId(borrowing.id); }} disabled={approveRequest.isPending} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-primary/10 px-2.5 py-2 text-xs font-bold text-primary transition-all hover:bg-primary hover:text-primary-foreground disabled:opacity-50 sm:flex-none">
                       <ClipboardCheck size={13} /> Setujui
                     </button>
-                    <button onClick={() => setRejectId(borrowing.id)} disabled={rejectRequest.isPending} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-rose-500/10 px-2.5 py-2 text-xs font-bold text-rose-600 transition-all hover:bg-rose-500 hover:text-white disabled:opacity-50 sm:flex-none">
+                    <button onClick={() => setRejectId(borrowing.id)} disabled={rejectRequest.isPending} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-rose-500/10 px-2.5 py-2 text-xs font-bold text-rose-600 transition-all hover:bg-rose-500 hover:text-white dark:text-rose-400 disabled:opacity-50 sm:flex-none">
                       <XCircle size={13} /> Tolak
                     </button>
                   </div>

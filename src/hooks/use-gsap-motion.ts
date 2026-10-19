@@ -12,6 +12,8 @@ const DESKTOP_MOTION_QUERY =
   "(min-width: 768px) and (prefers-reduced-motion: no-preference)";
 const PINNED_WORKFLOW_QUERY =
   "(min-width: 1024px) and (prefers-reduced-motion: no-preference)";
+const UNPINNED_WORKFLOW_QUERY =
+  "(max-width: 1023px) and (prefers-reduced-motion: no-preference)";
 const MOTION_QUERY = "(prefers-reduced-motion: no-preference)";
 
 export function useGsapMagnetic<T extends HTMLElement>() {
@@ -219,7 +221,7 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
     const context = gsap.context(() => {
       media.add(MOTION_QUERY, () => {
         const mobile = window.matchMedia("(max-width: 767px)").matches;
-        const intensity = mobile ? 0.42 : 0.68;
+        const intensity = mobile ? 0.5 : 0.8;
         const sections = gsap.utils.toArray<HTMLElement>("[data-gsap-section]", scope);
 
         sections.forEach((section) => {
@@ -250,11 +252,11 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
           reveals.forEach((element) => {
             gsap.fromTo(
               element,
-              { y: 10, autoAlpha: 0.94 },
+              { y: 20, autoAlpha: 0.9 },
               {
                 y: 0,
                 autoAlpha: 1,
-                duration: 0.55,
+                duration: 0.62,
                 ease: "power3.out",
                 clearProps: "transform,opacity",
                 scrollTrigger: {
@@ -313,12 +315,12 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
             chapterTimeline.fromTo(
               chapterTitle,
               {
-                yPercent: 8 * intensity,
+                yPercent: 10 * intensity,
                 rotateZ: mobile ? 0 : -0.65,
                 transformOrigin: "left bottom",
               },
               {
-                yPercent: -7 * intensity,
+                yPercent: -8 * intensity,
                 rotateZ: mobile ? 0 : 0.35,
                 ease: "none",
               },
@@ -373,8 +375,8 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
 
           const depthLayers = section.querySelectorAll<HTMLElement>("[data-gsap-depth]");
           depthLayers.forEach((layer) => {
-            const depth = Number(layer.dataset.gsapDepth ?? 14) * intensity * 0.16;
-            const lateral = Number(layer.dataset.gsapLateral ?? 0) * intensity * 0.16;
+            const depth = Number(layer.dataset.gsapDepth ?? 14) * intensity * 0.22;
+            const lateral = Number(layer.dataset.gsapLateral ?? 0) * intensity * 0.22;
 
             gsap.fromTo(
               layer,
@@ -407,13 +409,13 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
             gsap.fromTo(
               layer,
               {
-                scale: 0.985,
+                scale: 0.975,
                 y: 5 * intensity,
                 rotateY: 0,
                 transformOrigin: "center center",
               },
               {
-                scale: 1.005,
+                scale: 1.015,
                 y: -4 * intensity,
                 rotateY: 0,
                 ease: "none",
@@ -456,6 +458,7 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
         const cta = scope.querySelector<HTMLElement>(".landing-cta");
         const ctaCopy = cta?.querySelector<HTMLElement>("[data-gsap-cta-copy]");
         const ctaActions = cta?.querySelector<HTMLElement>("[data-gsap-cta-actions]");
+        const ctaVisual = cta?.querySelector<HTMLElement>("[data-gsap-cta-visual]");
 
         if (cta && ctaCopy) {
           const copyParts = Array.from(ctaCopy.children).filter(
@@ -463,7 +466,7 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
           );
           gsap.fromTo(
             copyParts,
-            { y: 12, autoAlpha: 0.94 },
+            { y: 18, autoAlpha: 0.9 },
             {
               y: 0,
               autoAlpha: 1,
@@ -481,10 +484,30 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
           );
         }
 
+        if (cta && ctaVisual) {
+          gsap.fromTo(
+            ctaVisual,
+            { y: 32, rotate: 2.5, scale: 0.96 },
+            {
+              y: -24,
+              rotate: -1,
+              scale: 1.02,
+              ease: "none",
+              scrollTrigger: {
+                trigger: cta,
+                start: "top bottom",
+                end: "bottom top",
+                scrub: mobile ? 0.55 : 0.9,
+                invalidateOnRefresh: true,
+              },
+            },
+          );
+        }
+
         if (cta && ctaActions) {
           gsap.fromTo(
             ctaActions,
-            { y: 10, autoAlpha: 0.94 },
+            { y: 16, autoAlpha: 0.9 },
             {
               y: 0,
               autoAlpha: 1,
@@ -517,6 +540,59 @@ export function useGsapLandingScroll(scopeRef: RefObject<HTMLElement | null>) {
             },
           });
         }
+      });
+
+      media.add(UNPINNED_WORKFLOW_QUERY, () => {
+        const section = scope.querySelector<HTMLElement>("[data-gsap-pinned-workflow]");
+        const progress = section?.querySelector<HTMLElement>("[data-gsap-workflow-progress]");
+        const panels = section
+          ? Array.from(section.querySelectorAll<HTMLElement>("[data-gsap-workflow-panel]"))
+          : [];
+        if (!section || !progress || panels.length === 0) return;
+
+        const mobile = window.matchMedia("(max-width: 767px)").matches;
+        panels.forEach(panel => {
+          gsap.fromTo(
+            panel,
+            {
+              y: 30,
+              autoAlpha: 0.9,
+              scale: 0.97,
+              rotateX: mobile ? 0 : 1.2,
+              transformOrigin: "center center",
+            },
+            {
+              y: 0,
+              autoAlpha: 1,
+              scale: 1,
+              rotateX: 0,
+              ease: "none",
+              scrollTrigger: {
+                trigger: panel,
+                start: "top 92%",
+                end: "top 54%",
+                scrub: mobile ? 0.5 : 0.65,
+                invalidateOnRefresh: true,
+              },
+            },
+          );
+        });
+
+        gsap.fromTo(
+          progress,
+          { scaleX: 0, transformOrigin: "left center" },
+          {
+            scaleX: 1,
+            ease: "none",
+            scrollTrigger: {
+              trigger: section,
+              start: "top 78%",
+              end: "bottom 22%",
+              scrub: mobile ? 0.55 : 0.7,
+              invalidateOnRefresh: true,
+            },
+          },
+        );
       });
 
       media.add(PINNED_WORKFLOW_QUERY, () => {
@@ -661,7 +737,7 @@ export function useGsapHeroChoreography(scopeRef: RefObject<HTMLElement | null>)
         if (!visual) return;
 
         const mobile = window.matchMedia("(max-width: 767px)").matches;
-        const scrollScale = mobile ? 0.55 : 1;
+        const scrollScale = mobile ? 0.7 : 1;
         const scrollTimeline = gsap.timeline({
           scrollTrigger: {
             trigger: scope,
@@ -676,18 +752,18 @@ export function useGsapHeroChoreography(scopeRef: RefObject<HTMLElement | null>)
           .to(
             visual,
             {
-              yPercent: -5 * scrollScale,
-              scale: 1 - 0.012 * scrollScale,
+              yPercent: -7 * scrollScale,
+              scale: 1 - 0.02 * scrollScale,
               ease: "none",
             },
             0,
           )
           .to(
             grid,
-            { yPercent: 4 * scrollScale, xPercent: -0.8 * scrollScale, ease: "none" },
+            { yPercent: 7 * scrollScale, xPercent: -1.2 * scrollScale, ease: "none" },
             0,
           )
-          .to(copy, { yPercent: -2.5 * scrollScale, ease: "none" }, 0);
+          .to(copy, { yPercent: -3.5 * scrollScale, ease: "none" }, 0);
 
         return () => scrollTimeline.kill();
       });

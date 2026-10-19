@@ -10,8 +10,23 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
-import { useGetNotifications, useLogout } from "@/hooks/api";
+import { useGetNotifications, useGlobalSearch, useLogout } from "@/hooks/api";
 import { getUser } from "@/lib/auth";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface NavItem {
   to: string;
@@ -70,26 +85,26 @@ function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; on
   return (
     <Link href={item.to} onClick={onClick}>
       <motion.div
-        whileHover={{ x: active ? 0 : 3 }}
-        whileTap={{ scale: 0.97 }}
+        whileHover={{ x: active ? 0 : 2 }}
+        whileTap={{ scale: 0.99 }}
         className={cn(
-          "flex items-center gap-3 px-3.5 py-2.5 rounded-xl cursor-pointer relative group transition-all duration-150",
+          "flex items-center gap-3 px-3.5 py-2.5 rounded-md cursor-pointer relative group transition-all duration-150",
           active
-            ? "bg-sidebar-accent text-sidebar-foreground shadow-sm ring-1 ring-sidebar-border/50"
+            ? "bg-sidebar-accent/80 text-sidebar-foreground"
             : "text-sidebar-foreground/65 hover:bg-sidebar-accent hover:text-sidebar-foreground",
         )}
       >
         {active && (
           <motion.div
             layoutId="sidebar-pill"
-            className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary"
+            className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 bg-primary"
             transition={{ type: "spring", stiffness: 380, damping: 35 }}
           />
         )}
         <Icon size={16} className={cn("flex-shrink-0 relative z-10", active ? "text-primary" : "text-sidebar-foreground/55")} />
-        <span className="text-[13px] font-medium relative z-10 leading-none">{item.label}</span>
+        <span className="text-[13px] font-medium relative z-10 leading-none tracking-[-0.01em]">{item.label}</span>
         {item.badge ? (
-          <span className="ml-auto text-[10px] font-bold bg-rose-500 text-white rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 relative z-10 shadow-sm shadow-rose-500/20">
+          <span className="ml-auto text-[10px] font-bold bg-rose-600 text-white rounded-sm min-w-[18px] h-[18px] flex items-center justify-center px-1 relative z-10">
             {item.badge}
           </span>
         ) : active ? (
@@ -115,9 +130,9 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   return (
     <div className="glass-sidebar h-full flex flex-col">
       {/* Brand header */}
-      <div className="px-5 py-5 border-b border-sidebar-border/40 flex items-center justify-between">
+      <div className="px-5 py-6 border-b border-sidebar-border flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 flex-shrink-0 rounded-xl bg-sidebar-accent/70 p-1.5 ring-1 ring-sidebar-border/40">
+          <div className="w-10 h-10 flex-shrink-0 rounded-md bg-sidebar-accent p-1.5 ring-1 ring-sidebar-border/60">
             <img src={VIREON_LOGO} alt="Vireon" className="w-full h-full object-contain" loading="eager" fetchPriority="high" decoding="sync" />
           </div>
           <div className="leading-tight">
@@ -133,11 +148,11 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       <div className="px-3 pt-4">
-        <div className="rounded-2xl border border-sidebar-border/45 bg-sidebar-accent/45 px-3.5 py-3">
+        <div className="border-l-2 border-primary/50 bg-sidebar-accent/45 px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/45">Ruang admin</span>
             <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em] text-primary">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Aktif
             </span>
           </div>
@@ -168,9 +183,9 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </nav>
 
       {/* Bottom — workspace / logout */}
-      <div className="border-t border-sidebar-border/40 p-3">
-        <div className="flex items-center gap-2.5 px-3 py-3 rounded-2xl bg-sidebar-accent/50 ring-1 ring-sidebar-border/30">
-          <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+      <div className="border-t border-sidebar-border p-3">
+        <div className="flex items-center gap-2.5 px-3 py-3 bg-sidebar-accent/50">
+          <div className="w-8 h-8 rounded-md bg-primary/10 flex items-center justify-center flex-shrink-0">
             <Library size={13} className="text-primary" />
           </div>
           <div className="flex-1 min-w-0">
@@ -207,7 +222,7 @@ const pageLabels: Record<string, string> = {
 };
 
 function Header() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const {
     data: notifications,
     isLoading: notificationsLoading,
@@ -219,6 +234,33 @@ function Header() {
   const user = getUser();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationsRef = useRef<HTMLDivElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const normalizedSearch = searchTerm.trim().replace(/\s+/g, " ").slice(0, 80);
+  const waitingForSearch = normalizedSearch.length >= 2 && normalizedSearch !== debouncedSearch;
+  const {
+    data: searchResults,
+    isFetching: searchLoading,
+    isError: searchFailed,
+    refetch: refetchSearch,
+  } = useGlobalSearch(debouncedSearch, searchOpen);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(normalizedSearch), 250);
+    return () => window.clearTimeout(timer);
+  }, [normalizedSearch]);
+
+  useEffect(() => {
+    function openSearchWithShortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+    document.addEventListener("keydown", openSearchWithShortcut);
+    return () => document.removeEventListener("keydown", openSearchWithShortcut);
+  }, []);
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -241,10 +283,18 @@ function Header() {
     };
   }, [notificationsOpen]);
 
+  function openSearchResult(path: string, value: string) {
+    setLocation(`${path}?search=${encodeURIComponent(value)}`);
+    setSearchOpen(false);
+    setSearchTerm("");
+    setDebouncedSearch("");
+  }
+
   return (
-    <header className="h-14 sticky top-0 z-20 glass border-b border-border/40 flex items-center gap-3 px-4">
+    <>
+    <header className="h-16 min-w-0 sticky top-0 z-20 bg-background/95 border-b border-border flex items-center gap-3 px-5 md:px-7">
       {/* Mobile logo */}
-      <div className="flex items-center gap-2 md:hidden">
+      <div className="flex shrink-0 items-center gap-2 md:hidden">
         <div className="w-8 h-8 flex-shrink-0">
           <img src={VIREON_LOGO} alt="Vireon" className="w-full h-full object-contain" loading="eager" fetchPriority="high" decoding="sync" />
         </div>
@@ -260,30 +310,46 @@ function Header() {
 
       {/* Search bar (desktop stretches, mobile hidden) */}
       <div className="hidden lg:flex flex-1 max-w-md ml-3">
-        <div className="relative w-full">
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          aria-label="Cari buku, anggota, atau kategori"
+          aria-haspopup="dialog"
+          aria-expanded={searchOpen}
+          data-testid="button-global-search-desktop"
+          className="relative w-full h-9 pl-9 pr-14 rounded-xl border border-border bg-muted/40 text-left text-[13px] text-foreground/80 hover:border-primary/40 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-all duration-150"
+        >
           <Search size={13} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-          <input
-            readOnly
-            placeholder="Cari buku, anggota, atau kategori..."
-            className="w-full h-9 pl-9 pr-14 rounded-xl border border-border bg-muted/40 text-[13px] text-foreground placeholder:text-muted-foreground/60 cursor-pointer hover:border-primary/40 hover:bg-muted/60 transition-all duration-150 outline-none"
-          />
+          <span className="block truncate">Cari buku, anggota, atau kategori...</span>
           <kbd className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground/60 font-mono bg-muted px-1.5 py-0.5 rounded-md border border-border/60">
             Ctrl K
           </kbd>
-        </div>
+        </button>
       </div>
 
       {/* Spacer */}
       <div className="flex-1" />
 
       {/* Right actions */}
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          aria-label="Cari buku, anggota, atau kategori"
+          aria-haspopup="dialog"
+          aria-expanded={searchOpen}
+          data-testid="button-global-search-mobile"
+          className="lg:hidden p-2 rounded-md hover:bg-accent transition-colors text-foreground/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          <Search size={16} aria-hidden="true" />
+        </button>
+
         {/* Notifications */}
         <div ref={notificationsRef} className="relative">
           <button
             type="button"
             onClick={() => setNotificationsOpen(open => !open)}
-            className="relative p-2 rounded-xl hover:bg-accent transition-colors text-foreground/70 hover:text-foreground"
+             className="relative p-2 rounded-md hover:bg-accent transition-colors text-foreground/70 hover:text-foreground"
             aria-label={`Notifikasi${unread > 0 ? `, ${unread} belum dibaca` : ""}`}
             aria-expanded={notificationsOpen}
             aria-haspopup="dialog"
@@ -406,7 +472,7 @@ function Header() {
         {/* Theme toggle */}
         <button
           onClick={toggleTheme}
-          className="p-2 rounded-xl hover:bg-accent transition-colors text-foreground/70 hover:text-foreground"
+           className="p-2 rounded-md hover:bg-accent transition-colors text-foreground/70 hover:text-foreground"
           title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
         >
           {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
@@ -432,6 +498,182 @@ function Header() {
         </div>
       </div>
     </header>
+    <Dialog
+      open={searchOpen}
+      onOpenChange={open => {
+        setSearchOpen(open);
+        if (!open) {
+          setSearchTerm("");
+          setDebouncedSearch("");
+        }
+      }}
+    >
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl gap-0 overflow-hidden rounded-2xl border-border/80 bg-card p-0 shadow-2xl">
+        <DialogHeader className="border-b border-border/70 bg-muted/20 px-5 py-4 pr-14 text-left sm:px-6 sm:py-5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Pencarian global</p>
+          <DialogTitle className="mt-1 text-lg font-bold tracking-tight text-foreground">
+            Temukan data perpustakaan
+          </DialogTitle>
+          <DialogDescription className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Cari buku lewat judul, penulis, atau ISBN; anggota lewat nama atau nomor; dan kategori.
+          </DialogDescription>
+        </DialogHeader>
+        <Command
+          shouldFilter={false}
+          className="rounded-none bg-transparent [&_[cmdk-input-wrapper]]:border-b-0"
+        >
+          <div className="mx-4 mt-4 flex h-12 items-center rounded-xl border border-border bg-background/80 px-1 transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10 sm:mx-5">
+            <CommandInput
+              autoFocus
+              value={searchTerm}
+              onValueChange={value => setSearchTerm(value.slice(0, 80))}
+              placeholder="Ketik nama, judul, ISBN, atau NIS/NISN..."
+              aria-label="Cari buku, anggota, atau kategori"
+              data-testid="input-global-search"
+              className="h-11 text-sm placeholder:text-muted-foreground/70"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm("")}
+                aria-label="Hapus kata pencarian"
+                className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <CommandList className="max-h-[min(60vh,28rem)] px-3 py-3">
+            {normalizedSearch.length < 2 ? (
+              <div className="flex flex-col items-center px-4 py-9 text-center">
+                <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <Search size={17} aria-hidden="true" />
+                </span>
+                <p className="text-sm font-semibold text-foreground">Mulai dengan mengetik</p>
+                <p className="mt-1 text-xs text-muted-foreground">Masukkan minimal 2 karakter untuk mencari.</p>
+              </div>
+            ) : waitingForSearch || searchLoading ? (
+              <div className="flex items-center justify-center gap-2 px-4 py-9 text-sm text-muted-foreground" role="status">
+                <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+                Mencari di buku, anggota, dan kategori...
+              </div>
+            ) : searchFailed ? (
+              <div className="px-4 py-8 text-center" role="alert">
+                <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600">
+                  <AlertTriangle size={17} aria-hidden="true" />
+                </span>
+                <p className="text-sm font-semibold text-foreground">Pencarian belum dapat dimuat</p>
+                <p className="mt-1 text-xs text-muted-foreground">Periksa koneksi lalu coba lagi.</p>
+                <button
+                  type="button"
+                  onClick={() => void refetchSearch()}
+                  className="mt-3 rounded-lg px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Coba lagi
+                </button>
+              </div>
+            ) : !searchResults || (
+              searchResults.books.length === 0
+              && searchResults.members.length === 0
+              && searchResults.categories.length === 0
+            ) ? (
+              <CommandEmpty className="px-4 py-8 text-sm text-muted-foreground">
+                Tidak ada hasil untuk “{normalizedSearch}”.
+              </CommandEmpty>
+            ) : (
+              <>
+                {searchResults.books.length > 0 && (
+                  <CommandGroup
+                    heading="Buku"
+                    className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.14em]"
+                  >
+                    {searchResults.books.map(book => (
+                      <CommandItem
+                        key={`book-${book.id}`}
+                        value={`book-${book.id}`}
+                        onSelect={() => openSearchResult("/books", book.title)}
+                        className="group min-h-14 gap-3 rounded-xl px-3 py-2.5 transition-colors data-[selected=true]:bg-primary/8"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-data-[selected=true]:bg-primary/15">
+                          <BookOpen size={16} aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold">{book.title}</span>
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                            {book.author}{book.isbn ? ` · ISBN ${book.isbn}` : ""}
+                          </span>
+                        </span>
+                        <ArrowRight size={14} className="shrink-0 text-muted-foreground/50 transition-transform group-data-[selected=true]:translate-x-0.5 group-data-[selected=true]:text-primary" aria-hidden="true" />
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                )}
+                {searchResults.members.length > 0 && (
+                  <CommandGroup
+                    heading="Anggota"
+                    className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.14em]"
+                  >
+                    {searchResults.members.map(member => (
+                      <CommandItem
+                        key={`member-${member.id}`}
+                        value={`member-${member.id}`}
+                        onSelect={() => openSearchResult("/members", member.name)}
+                        className="group min-h-14 gap-3 rounded-xl px-3 py-2.5 transition-colors data-[selected=true]:bg-primary/8"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 transition-colors dark:text-emerald-400 group-data-[selected=true]:bg-emerald-500/15">
+                          <Users size={16} aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-semibold">{member.name}</span>
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                            {member.memberNumber}{member.className ? ` · ${member.className}` : ""}
+                          </span>
+                        </span>
+                        <ArrowRight size={14} className="shrink-0 text-muted-foreground/50 transition-transform group-data-[selected=true]:translate-x-0.5 group-data-[selected=true]:text-primary" aria-hidden="true" />
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                )}
+                {searchResults.categories.length > 0 && (
+                  <CommandGroup
+                    heading="Kategori"
+                    className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:font-bold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.14em]"
+                  >
+                    {searchResults.categories.map(category => (
+                      <CommandItem
+                        key={`category-${category.id}`}
+                        value={`category-${category.id}`}
+                        onSelect={() => openSearchResult("/categories", category.name)}
+                        className="group min-h-14 gap-3 rounded-xl px-3 py-2.5 transition-colors data-[selected=true]:bg-primary/8"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700 transition-colors dark:text-amber-400 group-data-[selected=true]:bg-amber-500/15">
+                          <FolderOpen size={16} aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate font-semibold">{category.name}</span>
+                        <ArrowRight size={14} className="shrink-0 text-muted-foreground/50 transition-transform group-data-[selected=true]:translate-x-0.5 group-data-[selected=true]:text-primary" aria-hidden="true" />
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                )}
+              </>
+            )}
+          </CommandList>
+          <div className="flex items-center justify-between gap-3 border-t border-border/70 bg-muted/10 px-4 py-3 text-[10px] text-muted-foreground sm:px-5">
+            <span>Hasil buku, anggota, dan kategori</span>
+            <span className="shrink-0">
+              <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono">↑</kbd>{" "}
+              <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono">↓</kbd>
+              <span className="mx-1">pilih</span>
+              <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono">Enter</kbd>
+              <span className="mx-1">buka</span>
+              <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono">Esc</kbd>
+              <span className="ml-1">tutup</span>
+            </span>
+          </div>
+        </Command>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
 
@@ -447,7 +689,7 @@ function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-card/95 shadow-[0_-12px_30px_-24px_rgba(15,23,42,0.55)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card md:hidden"
       aria-label="Navigasi utama"
       data-testid="nav-mobile-bottom"
     >
@@ -463,7 +705,7 @@ function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
               key={item.to}
               href={item.to}
               className={cn(
-                "relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-colors",
+                 "relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[10px] font-semibold transition-colors",
                 active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
               aria-current={active ? "page" : undefined}
@@ -514,7 +756,7 @@ function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () => void
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-sm md:hidden"
+             className="fixed inset-0 z-40 bg-slate-950/35 md:hidden"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -523,7 +765,7 @@ function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () => void
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 360, damping: 34 }}
-            className="fixed inset-x-0 bottom-0 z-50 max-h-[82vh] overflow-y-auto rounded-t-[2rem] border-t border-border/70 bg-card shadow-[0_-24px_60px_-28px_rgba(15,23,42,0.55)] md:hidden"
+             className="fixed inset-x-0 bottom-0 z-50 max-h-[82vh] overflow-y-auto rounded-t-xl border-t border-border bg-card shadow-[0_-18px_40px_-28px_rgba(15,23,42,0.55)] md:hidden"
             role="dialog"
             aria-modal="true"
             aria-label="Menu navigasi"
@@ -609,24 +851,24 @@ export default function Layout({ children }: LayoutProps) {
   useEffect(() => { setMobileMenuOpen(false); }, [location]);
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className="vireon-workspace min-h-screen bg-background flex">
       {/* Desktop sidebar */}
       <aside className="hidden md:flex flex-col w-64 fixed left-0 top-0 bottom-0 z-30">
         <Sidebar />
       </aside>
 
       {/* Main area */}
-      <main className="flex-1 md:ml-64 min-h-screen flex flex-col">
+      <main className="min-w-0 flex-1 md:ml-64 min-h-screen flex flex-col">
         <Header />
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={location}
-            initial={{ opacity: 0, y: 8 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -5 }}
             transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
-            className="flex-1 p-4 pb-24 md:p-6"
+             className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-7"
           >
             {children}
           </motion.div>

@@ -41,6 +41,117 @@ export const getLandingStatsQueryKey = () => ['landing', 'stats'];
 export const getPublicCatalogQueryKey = (search: string, categoryId: number | null, availableOnly: boolean) =>
   ['public-catalog', search, categoryId, availableOnly];
 
+export interface GlobalSearchBook {
+  id: number;
+  title: string;
+  author: string;
+  isbn: string;
+  bookCode?: string | null;
+}
+
+export interface GlobalSearchMember {
+  id: number;
+  name: string;
+  memberNumber: string;
+  studentId?: string | null;
+  className?: string | null;
+}
+
+export interface GlobalSearchCategory {
+  id: number;
+  name: string;
+}
+
+export interface GlobalSearchResults {
+  books: GlobalSearchBook[];
+  members: GlobalSearchMember[];
+  categories: GlobalSearchCategory[];
+}
+
+const escapeLikePattern = (value: string) => value.replace(/[\\%_]/g, '\\$&');
+
+export function useGlobalSearch(search: string, enabled = true) {
+  const normalizedSearch = search.trim().replace(/\s+/g, ' ').slice(0, 80);
+  const escapedSearch = escapeLikePattern(normalizedSearch);
+  const likePattern = `%${escapedSearch}%`;
+
+  return useQuery<GlobalSearchResults>({
+    queryKey: ['global-search', normalizedSearch.toLocaleLowerCase()],
+    enabled: enabled && normalizedSearch.length >= 2,
+    staleTime: 0,
+    queryFn: async () => {
+      const [booksResult, memberNamesResult, memberNumbersResult, studentIdsResult, categoriesResult] =
+        await Promise.all([
+          supabase.rpc('public_catalog_books', {
+            p_search: escapedSearch,
+            p_category_id: null,
+            p_available_only: false,
+          }).limit(6),
+          supabase
+            .from('members')
+            .select('id, name, member_number, student_id, class_name')
+            .ilike('name', likePattern)
+            .order('name')
+            .limit(6),
+          supabase
+            .from('members')
+            .select('id, name, member_number, student_id, class_name')
+            .ilike('member_number', likePattern)
+            .order('name')
+            .limit(6),
+          supabase
+            .from('members')
+            .select('id, name, member_number, student_id, class_name')
+            .ilike('student_id', likePattern)
+            .order('name')
+            .limit(6),
+          supabase
+            .from('categories')
+            .select('id, name')
+            .ilike('name', likePattern)
+            .order('name')
+            .limit(6),
+        ]);
+
+      const firstError = [
+        booksResult.error,
+        memberNamesResult.error,
+        memberNumbersResult.error,
+        studentIdsResult.error,
+        categoriesResult.error,
+      ].find(Boolean);
+      if (firstError) throw firstError;
+
+      const membersById = new Map<number, GlobalSearchMember>();
+      for (const row of [
+        ...(memberNamesResult.data ?? []),
+        ...(memberNumbersResult.data ?? []),
+        ...(studentIdsResult.data ?? []),
+      ]) {
+        membersById.set(row.id, {
+          id: row.id,
+          name: row.name,
+          memberNumber: row.member_number,
+          studentId: row.student_id,
+          className: row.class_name,
+        });
+      }
+
+      return {
+        books: (booksResult.data ?? []).map((row: any): GlobalSearchBook => ({
+          id: row.id,
+          title: row.title,
+          author: row.author,
+          isbn: row.isbn,
+          bookCode: row.book_code,
+        })),
+        members: Array.from(membersById.values()).sort((a, b) => a.name.localeCompare(b.name)),
+        categories: (categoriesResult.data ?? []).map(row => ({ id: row.id, name: row.name })),
+      };
+    },
+  });
+}
+
 function invalidateLandingStats(qc: ReturnType<typeof useQueryClient>) {
   return qc.invalidateQueries({ queryKey: getLandingStatsQueryKey() });
 }

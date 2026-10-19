@@ -30,7 +30,7 @@ export default function FavoritesPage() {
   return (
     <div className="space-y-5">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-        <h1 className="text-2xl font-extrabold gradient-text font-heading">Favorit</h1>
+        <h1 className="vireon-page-title">Favorit</h1>
         <p className="text-sm text-muted-foreground mt-0.5">{favorites.length} buku favorit</p>
       </motion.div>
 

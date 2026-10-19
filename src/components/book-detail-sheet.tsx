@@ -61,7 +61,7 @@ export default function BookDetailSheet({ book, open, onClose, isFavorite, onTog
             </div>
 
             <div className="flex items-center justify-between px-5 py-3 border-b border-border/50">
-              <h2 className="text-sm font-semibold text-foreground" style={{ fontFamily: "'Outfit', sans-serif" }}>
+              <h2 className="font-heading text-sm font-semibold text-foreground">
                 Detail Buku
               </h2>
               <div className="flex items-center gap-2">
@@ -102,7 +102,7 @@ export default function BookDetailSheet({ book, open, onClose, isFavorite, onTog
                   </div>
 
                   <div className="flex-1 min-w-0 pt-1">
-                    <h3 className="text-base font-bold text-foreground leading-tight line-clamp-3" style={{ fontFamily: "'Outfit', sans-serif" }}>
+                    <h3 className="font-heading text-base font-bold text-foreground leading-tight line-clamp-3">
                       {book.title}
                     </h3>
                     <p className="text-sm text-muted-foreground mt-1">{book.author}</p>
