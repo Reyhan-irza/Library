@@ -23,6 +23,7 @@ import ProfilePage from "@/pages/profile";
 import ReportsPage from "@/pages/reports";
 import CatalogPage from "@/pages/catalog";
 import RequestStatusPage from "@/pages/request-status";
+import DownloadPage from "@/pages/download";
 import NotFoundPage from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -85,6 +86,9 @@ function AppRoutes() {
       </Route>
       <Route path="/request-status">
         {() => <RequestStatusPage />}
+      </Route>
+      <Route path="/download">
+        {() => <DownloadPage />}
       </Route>
 
       {/* Protected routes */}

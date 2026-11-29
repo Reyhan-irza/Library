@@ -7,253 +7,40 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
   BookOpen,
-  Check,
   ChevronRight,
   Clock3,
-  Github,
-  Instagram,
   LayoutGrid,
   Library,
-  Mail,
-  MessageCircle,
   Search,
   Smartphone,
   Users,
 } from "lucide-react";
 import VIREON_LOGO from "@/assets/logo";
-import { useLandingStats, usePublicCatalog } from "@/hooks/api";
+import { useLandingStats } from "@/hooks/api";
 import type { PublicCatalogBook } from "@/types";
-import { LandingMobileMenu, MobileMenuMark } from "@/components/landing-mobile-menu";
 import { isNativeApp } from "@/lib/native";
+import {
+  CoverArt,
+  EASE,
+  GlobalNav,
+  Phone,
+  PhoneRequest,
+  PhoneSearch,
+  PhoneStatus,
+  Reveal,
+  SiteFooter,
+  fmt,
+  scrollToId,
+  useShowcaseBooks,
+} from "@/components/vireon-showcase";
 import "./landing.css";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-
-const EASE = [0.25, 0.1, 0.25, 1] as const;
-const NAV_HEIGHT = 48;
-
-function fmt(n: number): string {
-  return n.toLocaleString("id-ID");
-}
-
-function scrollToId(id: string) {
-  const target = document.getElementById(id);
-  if (!target) return;
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const top = target.getBoundingClientRect().top + window.scrollY - NAV_HEIGHT;
-  window.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
-}
-
-/** Fade + rise once the block enters the viewport. Static when motion is reduced. */
-function Reveal({
-  children,
-  delay = 0,
-  className,
-}: {
-  children: ReactNode;
-  delay?: number;
-  className?: string;
-}) {
-  const reduced = useReducedMotion();
-  if (reduced) return <div className={className}>{children}</div>;
-  return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: 0.9, delay, ease: EASE }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-/** Shared catalog sample used by every product visual on the page. */
-function useShowcaseBooks(limit = 12) {
-  const { data, isLoading, isError } = usePublicCatalog("", null, false);
-  const books = useMemo(() => (data ?? []).slice(0, limit), [data, limit]);
-  return { books, isLoading, isError };
-}
-
-// ─── Cover art ───────────────────────────────────────────────────────────────
-// Real cover when the catalog has one, otherwise a typographic cover derived
-// from the title so every book still looks intentional.
-
-const COVER_PALETTES = [
-  ["#0f3d33", "#e9d8a6"],
-  ["#1d3557", "#f1faee"],
-  ["#7f2b2b", "#f6e7cb"],
-  ["#2f2a24", "#e7c582"],
-  ["#264653", "#e9f5db"],
-  ["#5b3a6b", "#f3e8ff"],
-  ["#b5562b", "#fff4e6"],
-  ["#1f2937", "#a7f3d0"],
-] as const;
-
-function hash(text: string): number {
-  let h = 0;
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
-function CoverArt({
-  book,
-  seed = 0,
-  className = "",
-  showText = true,
-}: {
-  book?: Pick<PublicCatalogBook, "title" | "author" | "coverUrl"> | null;
-  seed?: number;
-  className?: string;
-  showText?: boolean;
-}) {
-  const [bg, fg] = COVER_PALETTES[(book ? hash(book.title) : seed) % COVER_PALETTES.length];
-
-  if (book?.coverUrl) {
-    return (
-      <div className={`vx-cover ${className}`} style={{ background: bg }}>
-        <img src={book.coverUrl} alt="" loading="lazy" decoding="async" />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={`vx-cover flex flex-col justify-between p-[0.75em] ${className}`}
-      style={{ background: bg, color: fg }}
-      aria-hidden="true"
-    >
-      <div className="h-[2px] w-1/3 rounded-full opacity-70" style={{ background: fg }} />
-      {showText && book ? (
-        <>
-          <p className="line-clamp-4 font-[Newsreader,Georgia,serif] text-[clamp(8px,1.1em,15px)] font-semibold leading-[1.1]">
-            {book.title}
-          </p>
-          <p className="truncate text-[0.6em] uppercase tracking-[0.12em] opacity-75">{book.author}</p>
-        </>
-      ) : (
-        <div className="space-y-[6%]">
-          <div className="h-[5%] min-h-[3px] w-4/5 rounded-full opacity-80" style={{ background: fg }} />
-          <div className="h-[5%] min-h-[3px] w-3/5 rounded-full opacity-50" style={{ background: fg }} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Global nav ──────────────────────────────────────────────────────────────
-
-// Inside the Android app the download chapter is pointless, so it is omitted.
-const NAV_LINKS = [
-  { label: "Cara kerja", id: "how" },
-  { label: "Fitur", id: "features" },
-  { label: "Tentang", id: "about" },
-  ...(isNativeApp ? [] : [{ label: "Android", id: "android" }]),
-] as const;
-
-function GlobalNav() {
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const toggleRef = useRef<HTMLButtonElement>(null);
-
-  const [overDark, setOverDark] = useState(false);
-
-  useEffect(() => {
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      setScrolled(window.scrollY > 8);
-      // Match the bar to the chapter underneath it, like a product page.
-      const below = document.elementFromPoint(window.innerWidth / 2, NAV_HEIGHT + 2);
-      setOverDark(Boolean(below?.closest(".vx-dark")));
-    };
-    const onScroll = () => {
-      if (!frame) frame = window.requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 768px)");
-    const close = (e: MediaQueryListEvent | MediaQueryList) => e.matches && setMenuOpen(false);
-    close(desktop);
-    desktop.addEventListener("change", close);
-    return () => desktop.removeEventListener("change", close);
-  }, []);
-
-  const navigate = useCallback((id: string) => {
-    setMenuOpen(false);
-    window.setTimeout(() => scrollToId(id), 80);
-  }, []);
-  const closeMenu = useCallback(() => setMenuOpen(false), []);
-
-  return (
-    <>
-      <header
-        className="vx-nav fixed inset-x-0 top-0 z-50"
-        data-scrolled={scrolled}
-        data-menu={menuOpen}
-        data-theme={overDark && !menuOpen ? "dark" : "light"}
-      >
-        <div className="mx-auto flex h-12 max-w-[1024px] items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2" aria-label="VIREON Library — beranda">
-            <img src={VIREON_LOGO} alt="" className="h-6 w-6 object-contain" loading="eager" decoding="sync" />
-            <span className="vx-nav-brand text-[14px] font-semibold tracking-[0.02em]">
-              VIREON
-            </span>
-          </Link>
-
-          <nav className="hidden items-center gap-7 md:flex" aria-label="Navigasi utama">
-            {NAV_LINKS.map(({ label, id }) => (
-              <button key={id} type="button" onClick={() => navigate(id)} className="vx-nav-link">
-                {label}
-              </button>
-            ))}
-            <Link href="/catalog" className="vx-nav-link">Katalog</Link>
-            <Link href="/request-status" className="vx-nav-link">Cek status</Link>
-          </nav>
-
-          <div className="hidden items-center md:flex">
-            <Link
-              href="/login"
-              className="vx-nav-cta rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors"
-            >
-              Masuk
-            </Link>
-          </div>
-
-          <button
-            ref={toggleRef}
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            className="vx-nav-toggle flex h-10 w-10 items-center justify-center rounded-full md:hidden"
-            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
-            aria-expanded={menuOpen}
-            aria-controls="vireon-mobile-menu"
-            data-testid="button-mobile-menu-toggle"
-          >
-            <MobileMenuMark open={menuOpen} />
-          </button>
-        </div>
-      </header>
-
-      <LandingMobileMenu open={menuOpen} onClose={closeMenu} onNavigate={navigate} toggleRef={toggleRef} />
-    </>
-  );
-}
 
 // ─── Hero ────────────────────────────────────────────────────────────────────
 
@@ -526,126 +313,6 @@ const STEPS = [
   },
 ] as const;
 
-function PhoneSearch({ books }: { books: PublicCatalogBook[] }) {
-  const rows = books.length > 0 ? books.slice(0, 5) : Array.from({ length: 5 }, () => null);
-  return (
-    <div className="flex h-full flex-col px-[7%] pt-[18%] text-[#1d1d1f]">
-      <p className="text-[1.5em] font-bold tracking-[-0.03em]">Katalog</p>
-      <div className="mt-[5%] flex items-center gap-[0.4em] rounded-[0.8em] bg-black/[0.06] px-[0.8em] py-[0.55em] text-[0.8em] text-[#6e6e73]">
-        <Search className="h-[1.1em] w-[1.1em]" />
-        Judul, pengarang, ISBN
-      </div>
-      <div className="mt-[5%] flex gap-[0.4em] text-[0.68em]">
-        {["Semua", "Tersedia", "Fiksi"].map((c, i) => (
-          <span key={c} className={`rounded-full px-[0.8em] py-[0.3em] ${i === 0 ? "bg-[#1d1d1f] text-white" : "bg-black/[0.06]"}`}>
-            {c}
-          </span>
-        ))}
-      </div>
-      <div className="mt-[6%] space-y-[0.9em]">
-        {rows.map((book, i) => (
-          <div key={book?.id ?? i} className="flex items-center gap-[0.8em]">
-            <CoverArt book={book} seed={i + 2} showText={false} className="aspect-[2/3] w-[17%] shrink-0" />
-            <div className="min-w-0 flex-1">
-              {book ? (
-                <>
-                  <p className="truncate text-[0.82em] font-semibold">{book.title}</p>
-                  <p className="truncate text-[0.68em] text-[#6e6e73]">{book.author}</p>
-                </>
-              ) : (
-                <>
-                  <div className="h-[0.6em] w-3/4 rounded-full bg-black/10" />
-                  <div className="mt-[0.4em] h-[0.5em] w-1/2 rounded-full bg-black/[0.06]" />
-                </>
-              )}
-            </div>
-            <span className={`h-[0.5em] w-[0.5em] shrink-0 rounded-full ${book && book.availableCopies === 0 ? "bg-black/20" : "bg-[#0a8a63]"}`} />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PhoneRequest({ book }: { book: PublicCatalogBook | null }) {
-  return (
-    <div className="flex h-full flex-col px-[7%] pt-[18%] text-[#1d1d1f]">
-      <p className="text-[0.7em] font-semibold uppercase tracking-[0.12em] text-[#0a8a63]">Ajukan peminjaman</p>
-      <div className="mt-[5%] flex items-center gap-[0.8em]">
-        <CoverArt book={book} seed={4} showText={false} className="aspect-[2/3] w-[24%] shrink-0" />
-        <div className="min-w-0">
-          <p className="line-clamp-2 text-[1em] font-bold leading-tight tracking-[-0.02em]">
-            {book?.title ?? "Buku pilihan Anda"}
-          </p>
-          <p className="mt-[0.2em] truncate text-[0.7em] text-[#6e6e73]">{book?.author ?? "Dari katalog VIREON"}</p>
-        </div>
-      </div>
-      <div className="mt-[8%] space-y-[0.6em]">
-        {["Nama lengkap", "Kelas", "NIS / NISN"].map((label) => (
-          <div key={label} className="rounded-[0.7em] border border-black/10 px-[0.8em] py-[0.55em]">
-            <p className="text-[0.6em] text-[#6e6e73]">{label}</p>
-            <div className="mt-[0.3em] h-[0.55em] w-1/2 rounded-full bg-black/10" />
-          </div>
-        ))}
-        <div className="flex items-center justify-between rounded-[0.7em] border border-black/10 px-[0.8em] py-[0.55em]">
-          <p className="text-[0.7em]">Jumlah</p>
-          <p className="text-[0.8em] font-semibold tabular-nums">− 1 +</p>
-        </div>
-      </div>
-      <div className="mt-auto mb-[12%] rounded-[0.8em] bg-[#0a8a63] py-[0.75em] text-center text-[0.8em] font-semibold text-white">
-        Kirim permintaan
-      </div>
-    </div>
-  );
-}
-
-function PhoneStatus() {
-  const steps = [
-    { label: "Permintaan dikirim", done: true },
-    { label: "Disetujui pustakawan", done: true },
-    { label: "Sedang dipinjam", current: true },
-    { label: "Dikembalikan" },
-  ];
-  return (
-    <div className="flex h-full flex-col px-[7%] pt-[18%] text-[#1d1d1f]">
-      <p className="text-[0.7em] font-semibold uppercase tracking-[0.12em] text-[#0a8a63]">Status permintaan</p>
-      <p className="mt-[4%] font-mono text-[0.95em] font-bold tracking-[0.02em]">VRN-2026-••••••••</p>
-      <div className="mt-[5%] inline-flex w-fit items-center gap-[0.4em] rounded-full bg-[#0a8a63]/10 px-[0.8em] py-[0.3em] text-[0.7em] font-semibold text-[#0a8a63]">
-        <Clock3 className="h-[1.1em] w-[1.1em]" />
-        Sedang dipinjam
-      </div>
-      <div className="mt-[10%] space-y-0">
-        {steps.map(({ label, done, current }, i) => (
-          <div key={label} className="flex gap-[0.8em]">
-            <div className="flex flex-col items-center">
-              <span
-                className={`flex h-[1.5em] w-[1.5em] items-center justify-center rounded-full text-white ${
-                  done ? "bg-[#0a8a63]" : current ? "bg-[#1d1d1f]" : "bg-black/10"
-                }`}
-              >
-                {done && <Check className="h-[0.9em] w-[0.9em]" strokeWidth={3} />}
-              </span>
-              {i < steps.length - 1 && <span className={`w-[2px] flex-1 min-h-[2.2em] ${done ? "bg-[#0a8a63]" : "bg-black/10"}`} />}
-            </div>
-            <p className={`pt-[0.15em] text-[0.82em] ${done || current ? "font-semibold" : "text-[#6e6e73]"}`}>{label}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Phone({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`vx-phone ${className}`}>
-      <div className="vx-phone-screen text-[clamp(9px,1.25vw,14px)]">
-        <div className="vx-phone-notch" aria-hidden="true" />
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function Journey() {
   const reduced = useReducedMotion();
   const ref = useRef<HTMLElement>(null);
@@ -898,14 +565,9 @@ function AndroidSection() {
             Katalog, permintaan pinjam, dan ruang kerja yang sama — dibuat ulang untuk layar ponsel.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-            <a
-              href="https://github.com/Reyhan-irza/Library/releases"
-              className="vx-btn vx-btn-primary"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Unduh APK
-            </a>
+            <Link href="/download" className="vx-btn vx-btn-primary" data-testid="link-android-download">
+              Unduh aplikasi
+            </Link>
             <Link href="/catalog" className="vx-link">
               Atau buka di browser <ChevronRight className="h-4 w-4" />
             </Link>
@@ -959,89 +621,17 @@ function FinalCTA() {
   );
 }
 
-// ─── Footer ──────────────────────────────────────────────────────────────────
-
-function Footer() {
-  const year = new Date().getFullYear();
-  const columns = [
-    {
-      title: "Jelajahi",
-      links: [
-        { label: "Katalog", href: "/catalog" },
-        { label: "Cek status permintaan", href: "/request-status" },
-        { label: "Masuk", href: "/login" },
-      ],
-    },
-    {
-      title: "Produk",
-      links: NAV_LINKS.map(({ label, id }) => ({ label, id })),
-    },
-  ];
-
-  return (
-    <footer className="vx-footer">
-      <div className="mx-auto max-w-[1024px] px-6 py-10">
-        <p className="border-b border-black/10 pb-4">
-          Data pada halaman ini diambil langsung dari katalog dan statistik publik VIREON. Tampilan perangkat adalah ilustrasi antarmuka.
-        </p>
-
-        <div className="grid grid-cols-2 gap-8 py-8 sm:grid-cols-4">
-          {columns.map((col) => (
-            <div key={col.title}>
-              <h3 className="mb-2.5 font-semibold text-[#1d1d1f]">{col.title}</h3>
-              <ul className="space-y-2">
-                {col.links.map((link) => (
-                  <li key={link.label}>
-                    {"href" in link ? (
-                      <Link href={link.href}>{link.label}</Link>
-                    ) : (
-                      <button type="button" onClick={() => scrollToId(link.id)}>{link.label}</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          <div className="col-span-2">
-            <h3 className="mb-2.5 font-semibold text-[#1d1d1f]">Kerja sama &amp; feedback</h3>
-            <p className="max-w-[34ch]">Punya ide, pertanyaan, atau ingin berkolaborasi? Hubungi kami.</p>
-            <div className="mt-3 flex items-center gap-2">
-              {[
-                { href: "https://wa.me/6281385242876", label: "WhatsApp", icon: MessageCircle },
-                { href: "https://instagram.com/irzalvano_", label: "Instagram @irzalvano_", icon: Instagram },
-                { href: "mailto:irzanour@gmail.com", label: "Email irzanour@gmail.com", icon: Mail },
-                { href: "https://github.com/Reyhan-irza", label: "GitHub Reyhan Irza", icon: Github },
-              ].map(({ href, label, icon: Icon }) => (
-                <a
-                  key={href}
-                  href={href}
-                  target={href.startsWith("http") ? "_blank" : undefined}
-                  rel="noreferrer"
-                  aria-label={label}
-                  title={label}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#424245] shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors hover:!no-underline hover:bg-[#1d1d1f] hover:text-white"
-                >
-                  <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                </a>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2 border-t border-black/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p>Hak cipta &copy; {year} VIREON Library. Dibuat untuk ruang baca yang terus tumbuh.</p>
-          <p>
-            Dirancang dan dikembangkan oleh <span className="font-semibold text-[#1d1d1f]">Reyhan Irza</span>
-          </p>
-        </div>
-      </div>
-    </footer>
-  );
-}
-
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function LandingPage() {
+  // Footer links from other pages arrive as "/#section".
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    const timer = window.setTimeout(() => scrollToId(id), 120);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     const wasDark = root.classList.contains("dark");
@@ -1063,7 +653,7 @@ export default function LandingPage() {
         {!isNativeApp && <AndroidSection />}
         <FinalCTA />
       </main>
-      <Footer />
+      <SiteFooter note="Data pada halaman ini diambil langsung dari katalog dan statistik publik VIREON. Tampilan perangkat adalah ilustrasi antarmuka." />
     </div>
   );
 }

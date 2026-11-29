@@ -42,12 +42,15 @@ pnpm run android:open   # open in Android Studio
 Requirements: JDK 21 and the Android SDK (`ANDROID_HOME`). The Supabase
 variables from `.env` are baked in at build time, so set them before building.
 
-### CI builds
+### CI builds and releases
 
-`.github/workflows/android.yml` builds a debug APK on every push and uploads it
-as a workflow artifact. Pushing a `v*` tag also builds release APK/AAB files and
-attaches them to a GitHub Release. Repository secrets used:
+`.github/workflows/android.yml` builds the APK on every push and uploads it as a
+workflow artifact. Publishing a GitHub Release with a new `v*` tag attaches a
+single installable `vireon-library.apk` to it; the `/download` page always
+links to the newest one.
 
-- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — required for live data
-- `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
-  `ANDROID_KEY_PASSWORD` — optional, for a signed release
+The app is distributed directly (not through Play Store). Builds are signed
+with the committed `android/app/vireon-debug.keystore`, so every release has
+the same signature and installed copies update in place.
+
+Repository secrets: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.

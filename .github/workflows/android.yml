@@ -18,7 +18,7 @@ jobs:
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       VIREON_VERSION_CODE: ${{ github.run_number }}
-      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      VIREON_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'dev' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -59,27 +59,12 @@ jobs:
           name: vireon-library-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Decode release keystore
-        if: startsWith(github.ref, 'refs/tags/v') && env.ANDROID_KEYSTORE_BASE64 != ''
-        run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/vireon.jks"
-          echo "VIREON_KEYSTORE_PATH=$RUNNER_TEMP/vireon.jks" >> "$GITHUB_ENV"
-
-      - name: Build signed release
+      - name: Name release APK
         if: startsWith(github.ref, 'refs/tags/v')
-        working-directory: android
-        env:
-          VIREON_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          VIREON_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          VIREON_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          VIREON_VERSION_NAME: ${{ github.ref_name }}
-        run: ./gradlew assembleRelease bundleRelease --no-daemon
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk vireon-library.apk
 
-      - name: Publish GitHub release
+      - name: Attach APK to release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/bundle/release/*.aab
+          files: vireon-library.apk
