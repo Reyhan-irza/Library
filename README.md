@@ -27,3 +27,27 @@ pnpm run build
 
 The app is a single-root Vite project. Vercel runs `pnpm run build` and serves
 the generated `dist/` directory.
+
+## Android app
+
+The Android app is the same React build wrapped with [Capacitor](https://capacitorjs.com/)
+(`capacitor.config.ts`, native project in `android/`).
+
+```bash
+pnpm run android:sync   # build web bundle + copy into android/
+pnpm run android:apk    # debug APK → android/app/build/outputs/apk/debug/
+pnpm run android:open   # open in Android Studio
+```
+
+Requirements: JDK 21 and the Android SDK (`ANDROID_HOME`). The Supabase
+variables from `.env` are baked in at build time, so set them before building.
+
+### CI builds
+
+`.github/workflows/android.yml` builds a debug APK on every push and uploads it
+as a workflow artifact. Pushing a `v*` tag also builds release APK/AAB files and
+attaches them to a GitHub Release. Repository secrets used:
+
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` — required for live data
+- `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+  `ANDROID_KEY_PASSWORD` — optional, for a signed release

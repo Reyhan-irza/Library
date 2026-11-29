@@ -1,1059 +1,502 @@
-
-
 import { Link } from "wouter";
 import {
   motion,
-  useReducedMotion,
-  AnimatePresence,
-  useScroll,
   useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
   useTransform,
-  useMotionValue,
-  useSpring,
-  useInView,
+  type MotionValue,
 } from "framer-motion";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  BookOpen,
-  Users,
   ArrowLeftRight,
   BarChart3,
-  Search,
-  ShieldCheck,
-  RefreshCw,
+  BookOpen,
+  Check,
   ChevronRight,
-  CheckCircle2,
-  Database,
-  TrendingUp,
-  ArrowRight,
-  ArrowUp,
+  Clock3,
+  Github,
   Instagram,
+  LayoutGrid,
+  Library,
   Mail,
   MessageCircle,
-  Github,
-  BookMarked,
-  Sparkles,
+  Search,
+  Smartphone,
+  Users,
 } from "lucide-react";
-import VIREON_LOGO, { VIREON_WORDMARK } from "@/assets/logo";
+import VIREON_LOGO from "@/assets/logo";
 import { useLandingStats, usePublicCatalog } from "@/hooks/api";
-import "@/components/landing-marquee.css";
-import {
-  LandingMobileMenu,
-  MobileMenuMark,
-} from "@/components/landing-mobile-menu";
-import {
-  useGsapAmbientScroll,
-  useGsapHeroChoreography,
-  useGsapLandingScroll,
-  useGsapMagnetic,
-  useGsapNavChoreography,
-  useGsapProductReveal,
-} from "@/hooks/use-gsap-motion";
+import type { PublicCatalogBook } from "@/types";
+import { LandingMobileMenu, MobileMenuMark } from "@/components/landing-mobile-menu";
+import { isNativeApp } from "@/lib/native";
+import "./landing.css";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+const EASE = [0.25, 0.1, 0.25, 1] as const;
+const NAV_HEIGHT = 48;
 
 function fmt(n: number): string {
   return n.toLocaleString("id-ID");
 }
 
-function scrollTo(id: string) {
+function scrollToId(id: string) {
   const target = document.getElementById(id);
   if (!target) return;
-
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const navOffset = 72;
-  const top = target.getBoundingClientRect().top + window.scrollY - navOffset;
-
+  const top = target.getBoundingClientRect().top + window.scrollY - NAV_HEIGHT;
   window.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
 }
 
-// ─── Easing constants ─────────────────────────────────────────────────────────
-
-const E_OUT  = [0.16, 1, 0.3, 1] as const;   // expo-out — fast start, long tail
-const E_CIRC = [0, 0.55, 0.45, 1] as const;  // circ-out — sudden deceleration
-
-// ─── Animation factory helpers ────────────────────────────────────────────────
-
-/** Mount-time: fade + rise */
-function fadeUp(delay = 0, reduced = false) {
-  if (reduced) return {};
-  return {
-    initial: { opacity: 0, y: 18 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.55, delay, ease: E_OUT },
-  };
-}
-
-/** Mount-time: blur focus-pull + rise — cinematic feel */
-function fadeBlurUp(delay = 0, reduced = false) {
-  if (reduced) return {};
-  return {
-    initial: { opacity: 0, y: 28, filter: "blur(10px)" },
-    animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-    transition: { duration: 0.72, delay, ease: E_OUT },
-  };
-}
-
-/** Scroll-triggered: fade + rise */
-function fadeUpView(delay = 0, reduced = false) {
-  if (reduced) return {};
-  return {
-    initial: false,
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, margin: "-56px" },
-    transition: { duration: 0.58, delay, ease: E_OUT },
-  };
-}
-
-/** Scroll-triggered: slide from left */
-function fadeLeftView(delay = 0, reduced = false) {
-  if (reduced) return {};
-  return {
-    initial: false,
-    whileInView: { opacity: 1, x: 0, rotate: 0 },
-    viewport: { once: true, margin: "-56px" },
-    transition: { duration: 0.65, delay, ease: E_OUT },
-  };
-}
-
-/** Scroll-triggered: slide from right */
-function fadeRightView(delay = 0, reduced = false) {
-  if (reduced) return {};
-  return {
-    initial: false,
-    whileInView: { opacity: 1, x: 0, rotate: 0 },
-    viewport: { once: true, margin: "-56px" },
-    transition: { duration: 0.65, delay, ease: E_OUT },
-  };
-}
-
-/** Scroll-triggered: scale-in from slightly small */
-function scaleView(delay = 0, reduced = false) {
-  if (reduced) return {};
-  return {
-    initial: false,
-    whileInView: { opacity: 1, scale: 1 },
-    viewport: { once: true, margin: "-56px" },
-    transition: { duration: 0.6, delay, ease: E_CIRC },
-  };
-}
-
-// ─── Scroll direction ─────────────────────────────────────────────────────────
-// A small shared signal for directional UI. It avoids a global scroll listener
-// per component and only updates React state when the user changes direction.
-
-function useScrollIntent(threshold = 0) {
-  const { scrollY } = useScroll();
-  const [direction, setDirection] = useState<"up" | "down">("down");
-  const [pastThreshold, setPastThreshold] = useState(false);
-  const lastY = useRef(0);
-
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    const delta = latest - lastY.current;
-    if (Math.abs(delta) >= 1.5) {
-      setDirection(delta < 0 ? "up" : "down");
-      lastY.current = latest;
-    }
-    setPastThreshold(latest > threshold);
-  });
-
-  return { direction, pastThreshold };
-}
-
-// ─── Count-up hook ────────────────────────────────────────────────────────────
-
-function useCountUp(target: number, active: boolean, duration = 1.8, reduced = false) {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    if (target === 0) { setValue(0); return; }
-    if (reduced) {
-      setValue(target);
-      return;
-    }
-
-    let start = 0;
-    let frame = 0;
-    const step = (ts: number) => {
-      if (!start) start = ts;
-      const elapsed = ts - start;
-      const progress = Math.min(elapsed / (duration * 1000), 1);
-      // easeOutQuart
-      const eased = 1 - Math.pow(1 - progress, 4);
-      setValue(Math.round(eased * target));
-      if (progress < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [target, active, duration, reduced]);
-  return value;
-}
-
-// ─── 3D tilt hook ─────────────────────────────────────────────────────────────
-
-function useCardTilt(intensity = 6, reduced = false) {
-  const nx = useMotionValue(0);
-  const ny = useMotionValue(0);
-  const rotX = useSpring(useTransform(ny, [-0.5, 0.5], [intensity, -intensity]), { stiffness: 260, damping: 26 });
-  const rotY = useSpring(useTransform(nx, [-0.5, 0.5], [-intensity, intensity]), { stiffness: 260, damping: 26 });
-
-  const onMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (reduced) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    nx.set((e.clientX - r.left) / r.width - 0.5);
-    ny.set((e.clientY - r.top) / r.height - 0.5);
-  }, [nx, ny, reduced]);
-
-  const onLeave = useCallback(() => {
-    nx.set(0);
-    ny.set(0);
-  }, [nx, ny]);
-
-  return { rotateX: rotX, rotateY: rotY, onMouseMove: onMove, onMouseLeave: onLeave };
-}
-
-// ─── Static data ──────────────────────────────────────────────────────────────
-
-const FEATURES = [
-  {
-    icon: BookOpen, num: "01", title: "Koleksi",
-    desc: "Tambah dan sunting data buku, kategori, rak, ISBN, serta pengarang dari satu daftar katalog.",
-    span: "lg:col-span-2", accent: true,
-  },
-  {
-    icon: Users, num: "02", title: "Anggota",
-    desc: "Simpan data anggota dan buka riwayat peminjamannya saat diperlukan.",
-    span: "lg:col-span-1", accent: false,
-  },
-  {
-    icon: ArrowLeftRight, num: "03", title: "Peminjaman & pengembalian",
-    desc: "Catat transaksi dan ubah statusnya sampai buku kembali ke inventaris.",
-    span: "lg:col-span-1", accent: false,
-  },
-  {
-    icon: BarChart3, num: "04", title: "Laporan",
-    desc: "Tinjau ringkasan transaksi dan kondisi koleksi dari data yang tersimpan.",
-    span: "lg:col-span-2", accent: false,
-  },
-  {
-    icon: Search, num: "05", title: "Pencarian",
-    desc: "Cari buku dan anggota dari katalog tanpa berpindah ke ruang kerja lain.",
-    span: "lg:col-span-1", accent: false,
-  },
-  {
-    icon: ShieldCheck, num: "06", title: "Akses",
-    desc: "Masuk ke ruang kerja sesuai akun yang telah dibuat untuk mengelola perpustakaan.",
-    span: "lg:col-span-1", accent: false,
-  },
-] as const;
-
-const HOW_STEPS = [
-  {
-    icon: Database, num: "01", title: "Daftarkan Koleksi",
-    desc: "Metadata buku masuk ke katalog: judul, pengarang, ISBN, kategori, dan rak.",
-  },
-  {
-    icon: ArrowLeftRight, num: "02", title: "Catat Transaksi",
-    desc: "Peminjaman dicatat bersama anggota dan buku yang dipilih, lalu statusnya dapat ditinjau.",
-  },
-  {
-    icon: TrendingUp, num: "03", title: "Pantau & Evaluasi",
-    desc: "Saat pengembalian selesai, riwayat transaksi dan ketersediaan koleksi ikut diperbarui.",
-  },
-] as const;
-
-const MARQUEE_ITEMS = [
-  "Koleksi", "Anggota", "Peminjaman", "Pengembalian",
-  "Inventaris", "Pencarian", "Laporan",
-];
-
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
-
-function Sk({ w = "w-12", h = "h-5" }: { w?: string; h?: string }) {
-  return <div className={`${w} ${h} rounded bg-slate-200 animate-pulse`} aria-hidden="true" />;
-}
-
-// ─── Navigation ───────────────────────────────────────────────────────────────
-
-function LandingNav() {
-  const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const mobileToggleRef = useRef<HTMLButtonElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
-  const reduced = useReducedMotion();
-  const { scrollYProgress } = useScroll();
-  const { direction } = useScrollIntent(72);
-  const navVisible = !scrolled || direction === "up" || mobileOpen;
-  const navOnDark = mobileOpen;
-  useGsapNavChoreography(headerRef);
-
-  useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 16);
-    handler();
-    window.addEventListener("scroll", handler, { passive: true });
-    return () => window.removeEventListener("scroll", handler);
-  }, []);
-
-  useEffect(() => {
-    const desktopQuery = window.matchMedia("(min-width: 768px)");
-    const closeOnDesktop = (event: MediaQueryListEvent | MediaQueryList) => {
-      if (event.matches) setMobileOpen(false);
-    };
-
-    closeOnDesktop(desktopQuery);
-    desktopQuery.addEventListener("change", closeOnDesktop);
-    return () => desktopQuery.removeEventListener("change", closeOnDesktop);
-  }, []);
-
-  const closeMobileMenu = useCallback(() => setMobileOpen(false), []);
-
-  const handleScroll = useCallback((id: string) => {
-    setMobileOpen(false);
-    window.setTimeout(() => scrollTo(id), 80);
-  }, []);
-
-  const navItem = "text-[13.5px] font-medium text-[#53655e] hover:text-[#24352f] px-3.5 py-2 transition-colors duration-150";
-
-  return (
-    <>
-      <motion.div
-        className="fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-[hsl(163_45%_42%)]"
-        style={{ scaleX: scrollYProgress }}
-        aria-hidden="true"
-      />
-      <motion.header
-        ref={headerRef}
-        initial={reduced ? {} : { y: -20, opacity: 0 }}
-        animate={{ y: navVisible ? 0 : -72, opacity: navVisible ? 1 : 0 }}
-        transition={{ duration: reduced ? 0 : 0.36, delay: 0.05, ease: E_OUT }}
-        className={`landing-nav fixed top-0 inset-x-0 z-50 ${
-          !navVisible ? "pointer-events-none" : ""
-          } ${
-           mobileOpen
-            ? "bg-[#071f1d]/95 backdrop-blur-xl border-b border-white/10 shadow-[0_12px_40px_rgba(1,14,12,0.28)]"
-            : scrolled
-             ? "border-b border-[#27453b]/15 bg-[#f5f3ed]/95 shadow-[0_1px_0_0_rgba(0,0,0,0.03),0_4px_16px_-2px_rgba(0,0,0,0.04)]"
-            : "bg-transparent"
-         }`}
-        data-scrolled={scrolled}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[60px] flex items-center justify-between">
-          <div data-gsap-nav-brand className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 shrink-0">
-              <img src={VIREON_LOGO} alt="VIREON" className="w-full h-full object-contain" loading="eager" decoding="sync" />
-            </div>
-            <div className="leading-none">
-              <span className={`text-[13px] font-bold tracking-[0.05em] transition-colors duration-300 ${navOnDark ? "text-white" : "text-slate-900"}`}>
-                VIREON
-              </span>
-              <span className={`hidden sm:block text-[9.5px] font-medium uppercase tracking-[0.14em] mt-0.5 transition-colors duration-300 ${navOnDark ? "text-white/50" : "text-slate-400"}`}>
-                Library System
-              </span>
-            </div>
-          </div>
-
-          <nav data-gsap-nav-links className="hidden md:flex items-center gap-0.5" aria-label="Navigasi utama">
-            {[{ label: "Cara Kerja", id: "how" }, { label: "Fitur", id: "features" }, { label: "Tentang", id: "about" }].map(({ label, id }) => (
-              <button key={id} onClick={() => handleScroll(id)} className={navItem}>{label}</button>
-            ))}
-            <Link href="/catalog" className={navItem}>Katalog</Link>
-          </nav>
-
-          <div data-gsap-nav-actions className="hidden md:flex items-center gap-2">
-            <Link href="/catalog" className={navItem}>Jelajahi Koleksi</Link>
-            <Link href="/login" className={navItem}>Masuk</Link>
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[hsl(161_52%_38%)] hover:bg-[hsl(161_52%_44%)] text-white text-[13.5px] font-semibold rounded-lg transition-all duration-150 active:scale-[0.98] shadow-[0_1px_3px_rgba(0,0,0,0.25)]"
-            >
-              Mulai Sekarang
-              <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <button
-            ref={mobileToggleRef}
-            type="button"
-            onClick={() => setMobileOpen((v) => !v)}
-            className={`group flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-xl transition-colors md:hidden ${
-              navOnDark
-                ? "border-white/15 bg-white/[0.06] text-white/85 hover:border-[#54d8b2]/60 hover:bg-[#54d8b2]/10"
-                : "border-slate-200/80 bg-white/80 text-slate-600 hover:border-emerald-200 hover:bg-emerald-50 hover:text-slate-900"
-            } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#54d8b2] focus-visible:ring-offset-2 ${
-              navOnDark ? "focus-visible:ring-offset-[#071f1d]" : "focus-visible:ring-offset-white"
-            }`}
-            aria-label={mobileOpen ? "Tutup menu" : "Buka menu"}
-            aria-expanded={mobileOpen}
-            aria-controls="vireon-mobile-menu"
-            data-testid="button-mobile-menu-toggle"
-          >
-            <MobileMenuMark open={mobileOpen} />
-          </button>
-        </div>
-      </motion.header>
-
-      <LandingMobileMenu
-        open={mobileOpen}
-        onClose={closeMobileMenu}
-        onNavigate={handleScroll}
-        toggleRef={mobileToggleRef}
-      />
-    </>
-  );
-}
-
-// ─── Scroll-up dock ────────────────────────────────────────────────────────────
-// Unlike a permanently visible back-to-top button, this dock responds to the
-// user's upward intent. It enters from the edge, carries page progress in its
-// ring, and stays compact enough not to compete with content on mobile.
-
-function ScrollUpDock() {
-  const reduced = useReducedMotion();
-  const { direction, pastThreshold } = useScrollIntent(280);
-  const { scrollYProgress } = useScroll();
-  const visible = pastThreshold && direction === "up";
-  const progress = useTransform(scrollYProgress, [0, 1], [0, 1]);
-
-  const goTop = useCallback(() => {
-    window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
-  }, [reduced]);
-
-  return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.92 }}
-          animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-          exit={reduced ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.96 }}
-          transition={{ duration: reduced ? 0 : 0.32, ease: E_OUT }}
-          className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40"
-        >
-          <button
-            type="button"
-            onClick={goTop}
-            aria-label="Kembali ke atas"
-            className="group flex items-center gap-2.5 rounded-full border border-slate-200/80 bg-white/90 py-2 pl-2 pr-3 text-slate-700 shadow-[0_12px_34px_-12px_rgba(15,23,42,0.32),0_2px_8px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-[hsl(161_52%_38%/0.35)] hover:shadow-[0_16px_38px_-12px_rgba(15,23,42,0.35),0_3px_10px_rgba(15,23,42,0.08)] active:translate-y-0"
-          >
-            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-slate-50 text-[hsl(161_52%_32%)]">
-              <svg className="absolute inset-0 h-8 w-8 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
-                <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" strokeOpacity="0.12" strokeWidth="1.5" />
-                <motion.circle
-                  cx="18"
-                  cy="18"
-                  r="16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  pathLength={1}
-                  style={{ pathLength: progress }}
-                />
-              </svg>
-              <motion.span
-                animate={reduced ? {} : { y: [1, -2, 1] }}
-                transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-                aria-hidden="true"
-              >
-                <ArrowUp className="h-3.5 w-3.5" strokeWidth={2.2} />
-              </motion.span>
-            </span>
-            <span className="hidden text-[12px] font-semibold tracking-[-0.01em] sm:inline">Kembali ke atas</span>
-          </button>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-// ─── Library illustration ─────────────────────────────────────────────────────
-// A warm editorial visual keeps the hero focused on the reading experience,
-// while the surrounding chips communicate the product's real capabilities.
-
-function LibraryIllustration({ reduced }: { reduced: boolean }) {
-  const featureChips = [
-    { icon: BookOpen, label: "Koleksi tertata", className: "left-0 top-16 sm:left-2 sm:top-20" },
-    { icon: ArrowLeftRight, label: "Peminjaman tercatat", className: "right-0 top-8 sm:right-2 sm:top-12" },
-    { icon: BarChart3, label: "Laporan terukur", className: "right-2 bottom-20 sm:right-5 sm:bottom-24" },
-  ];
-
-  return (
-    <div
-      className="relative min-h-[360px] w-full overflow-visible sm:min-h-[430px]"
-      role="img"
-      aria-label="Ilustrasi buku terbuka dalam ruang baca digital VIREON"
-      data-testid="illustration-hero-book"
-    >
-      <div
-        className="absolute inset-4 rounded-[32px] border border-white/15 bg-[radial-gradient(circle_at_50%_38%,rgba(81,199,164,0.24),transparent_42%),linear-gradient(145deg,rgba(8,41,35,0.92),rgba(12,65,54,0.72))] shadow-[0_30px_90px_-34px_rgba(0,0,0,0.8)]"
-        aria-hidden="true"
-      />
-      <div
-        className="absolute inset-4 rounded-[32px] opacity-30"
-        style={{
-          backgroundImage:
-            "linear-gradient(rgba(255,255,255,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.10) 1px, transparent 1px)",
-          backgroundSize: "32px 32px",
-          maskImage: "linear-gradient(to bottom, transparent, black 25%, black 75%, transparent)",
-        }}
-        aria-hidden="true"
-      />
-
-      <div className="absolute left-8 top-9 flex items-center gap-2 text-white/65 sm:left-12 sm:top-12" aria-hidden="true">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/10">
-          <Sparkles className="h-3.5 w-3.5 text-emerald-200" />
-        </span>
-        <span className="text-[9px] font-bold uppercase tracking-[0.2em]">Ruang baca yang lebih hidup</span>
-      </div>
-
-      <div className="absolute inset-x-0 bottom-10 top-20 flex items-center justify-center sm:bottom-14 sm:top-24" aria-hidden="true">
-        <motion.div
-          animate={reduced ? {} : { y: [0, -8, 0], rotate: [-1, 0.5, -1] }}
-          transition={reduced ? undefined : { duration: 6, repeat: Infinity, ease: "easeInOut" }}
-          className="relative h-[210px] w-[min(78vw,370px)] sm:h-[250px] sm:w-[410px]"
-        >
-          <div className="absolute bottom-0 left-1/2 h-8 w-[74%] -translate-x-1/2 rounded-full bg-black/25 blur-xl" />
-          <div className="absolute left-[7%] top-[17%] h-[73%] w-[45%] -rotate-[10deg] rounded-[22px_7px_10px_24px] border border-[#d8cdbb] bg-[#f7f0e5] shadow-[inset_-12px_0_18px_rgba(148,112,67,0.10),-16px_18px_30px_rgba(0,0,0,0.22)]">
-            <div className="absolute inset-x-5 top-8 space-y-3 opacity-40">
-              <div className="h-1.5 w-3/4 rounded-full bg-[#96a89c]" />
-              <div className="h-1.5 w-full rounded-full bg-[#b8c2b7]" />
-              <div className="h-1.5 w-5/6 rounded-full bg-[#b8c2b7]" />
-              <div className="mt-7 h-12 rounded-lg bg-[#d9e8dc]" />
-            </div>
-            <div className="absolute bottom-7 left-5 h-1 w-10 rounded-full bg-[#1e7e6a]/55" />
-          </div>
-          <div className="absolute right-[7%] top-[17%] h-[73%] w-[45%] rotate-[10deg] rounded-[7px_22px_24px_10px] border border-[#d8cdbb] bg-[#fcf7ed] shadow-[inset_12px_0_18px_rgba(148,112,67,0.08),16px_18px_30px_rgba(0,0,0,0.22)]">
-            <div className="absolute inset-x-5 top-8 space-y-3 opacity-40">
-              <div className="h-1.5 w-2/3 rounded-full bg-[#96a89c]" />
-              <div className="h-1.5 w-full rounded-full bg-[#b8c2b7]" />
-              <div className="h-1.5 w-4/5 rounded-full bg-[#b8c2b7]" />
-              <div className="mt-7 h-12 rounded-lg bg-[#d9e8dc]" />
-            </div>
-            <div className="absolute bottom-7 right-5 h-1 w-10 rounded-full bg-[#1e7e6a]/55" />
-          </div>
-          <div className="absolute left-1/2 top-[16%] h-[76%] w-4 -translate-x-1/2 rounded-full bg-gradient-to-r from-[#b8a88e] via-[#f0e5d3] to-[#9f8d73] shadow-[0_10px_14px_rgba(0,0,0,0.16)]" />
-          <div className="absolute left-1/2 top-[11%] h-10 w-5 -translate-x-1/2 rounded-b-full bg-[#d4b27d] shadow-[0_4px_8px_rgba(0,0,0,0.18)]" />
-          <div className="absolute left-1/2 top-[3%] h-5 w-2 -translate-x-1/2 rounded-full bg-[#efcc91]" />
-          <div className="absolute left-1/2 top-[25%] h-24 w-1 -translate-x-1/2 bg-[#3e8b74]/25" />
-        </motion.div>
-      </div>
-
-      {featureChips.map(({ icon: Icon, label, className }, index) => (
-        <motion.div
-          key={label}
-          initial={reduced ? {} : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={reduced ? { duration: 0 } : { delay: 0.45 + index * 0.12, duration: 0.5, ease: E_OUT }}
-          className={`absolute z-10 flex items-center gap-2 rounded-full border border-white/15 bg-[#f8fbf7]/95 px-3 py-2 text-[10px] font-bold text-[#174b40] shadow-[0_12px_28px_-10px_rgba(0,0,0,0.6)] backdrop-blur-md sm:px-3.5 sm:py-2.5 sm:text-[11px] ${className}`}
-          aria-hidden="true"
-        >
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#d7eee4] text-[#14725f]">
-            <Icon className="h-3 w-3" />
-          </span>
-          {label}
-        </motion.div>
-      ))}
-
-      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/15 bg-black/20 px-3 py-1.5 text-[9px] font-medium text-white/60 backdrop-blur-sm sm:bottom-5" aria-hidden="true">
-        <CheckCircle2 className="h-3 w-3 text-emerald-300" />
-        Satu ruang untuk seluruh aktivitas baca
-      </div>
-    </div>
-  );
-}
-
-// ─── Hero ─────────────────────────────────────────────────────────────────────
-// Word-by-word blur-focus reveal on headline. Each word materialises
-// from a blurred haze and rises into position — 0.08 s apart.
-
-function HeroSection() {
-  const reduced = useReducedMotion();
-  const sectionRef = useRef<HTMLElement>(null);
-  const ambientRef = useRef<HTMLDivElement>(null);
-  const primaryCtaRef = useGsapMagnetic<HTMLDivElement>();
-  const { scrollY } = useScroll();
-  const bgY = useTransform(scrollY, [0, 700], ["0%", "18%"]);
-  // Parallax out: content rises as user scrolls
-  const contentY = useTransform(scrollY, [0, 600], ["0px", "-40px"]);
-  const contentOpacity = useTransform(scrollY, [0, 500], [1, 0.4]);
-  const previewY = useTransform(scrollY, [0, 720], ["0px", "46px"]);
-
-  useGsapAmbientScroll(sectionRef, ambientRef);
-
-  const wordAnim = (delay: number) =>
-    reduced
-      ? {}
-      : {
-          initial: { opacity: 0, y: 32, filter: "blur(10px)" },
-          animate: { opacity: 1, y: 0, filter: "blur(0px)" },
-          transition: { duration: 0.75, delay, ease: E_OUT },
-        };
-
-  return (
-    <section
-      ref={sectionRef}
-      className="relative min-h-[92vh] flex items-center pt-[60px] overflow-hidden"
-    >
-      {/* Editorial framing keeps the hero from feeling like a plain photo block. */}
-      <div className="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
-        <div className="absolute -right-28 top-24 h-[420px] w-[420px] rounded-full border border-emerald-100/10" />
-        <div className="absolute -right-16 top-36 h-[300px] w-[300px] rounded-full border border-emerald-100/[0.08]" />
-        <div className="absolute left-0 top-1/2 h-px w-[18%] bg-gradient-to-r from-transparent to-emerald-100/20" />
-        <div className="absolute right-0 top-1/2 h-px w-[16%] bg-gradient-to-l from-transparent to-emerald-100/20" />
-        <div className="absolute bottom-10 left-5 hidden items-center gap-3 text-[9px] font-semibold uppercase tracking-[0.28em] text-emerald-100/35 lg:flex">
-          <span className="h-px w-8 bg-emerald-100/30" />
-          VIREON / LIBRARY SYSTEM
-        </div>
-      </div>
-
-      {/* Library bg with parallax */}
-      <motion.div
-        className="absolute inset-0 scale-[1.12] pointer-events-none select-none"
-        style={{ y: reduced ? undefined : bgY }}
-        aria-hidden="true"
-      >
-        <img
-          src="/library-bg.jpg"
-          alt=""
-          className="w-full h-full object-cover"
-          style={{ objectPosition: "center 35%" }}
-          loading="eager"
-          decoding="sync"
-          fetchPriority="high"
-        />
-      </motion.div>
-
-      {/* Overlay */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{ background: "linear-gradient(135deg, hsl(161 62% 5% / 0.91) 0%, hsl(161 48% 9% / 0.82) 55%, hsl(161 38% 8% / 0.86) 100%)" }}
-        aria-hidden="true"
-      />
-      <div
-        className="absolute inset-x-0 top-0 h-36 pointer-events-none"
-        style={{ background: "linear-gradient(to bottom, hsl(161 62% 4% / 0.55), transparent)" }}
-        aria-hidden="true"
-      />
-
-      {/* Content scrolls out smoothly */}
-      <motion.div
-        className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-16 lg:py-24"
-        style={reduced ? {} : { y: contentY, opacity: contentOpacity }}
-      >
-        <div className="grid grid-cols-1 lg:grid-cols-[5fr_7fr] gap-12 lg:gap-16 items-center">
-
-          {/* Left — copy */}
-          <div className="max-w-lg">
-            {/* Badge */}
-            <motion.div {...fadeUp(0, reduced ?? false)}>
-              <div
-                className="inline-flex items-center gap-2 text-[11.5px] font-semibold px-3 py-1.5 rounded-full mb-7"
-                style={{ background: "hsl(161 52% 68% / 0.13)", border: "1px solid hsl(161 52% 68% / 0.30)", color: "hsl(161 52% 78%)" }}
-              >
-                <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "hsl(161 52% 65%)" }} aria-hidden="true" />
-                Ruang Baca Digital
-              </div>
-            </motion.div>
-
-            {/* Headline — word-by-word blur-reveal */}
-            <h1
-              className="font-editorial text-[3.2rem] sm:text-6xl lg:text-[4.3rem] xl:text-[5rem] text-white leading-[0.94]"
-              aria-label="Bikin perpustakaan terasa lebih hidup"
-            >
-              <span className="block">
-                {["Kelola", "Perpustakaan"].map((w, i) => (
-                  <motion.span
-                    key={w}
-                    {...wordAnim(0.05 + i * 0.09)}
-                    className="inline-block"
-                    style={{ marginRight: "0.22em" }}
-                  >
-                    {w}
-                  </motion.span>
-                ))}
-              </span>
-              <span className="block">
-                {["lebih", "efisien"].map((w, i) => (
-                  <motion.span
-                    key={w}
-                    {...wordAnim(0.23 + i * 0.09)}
-                    className="inline-block"
-                    style={{ marginRight: "0.22em" }}
-                  >
-                    {w}
-                  </motion.span>
-                ))}
-              </span>
-              <span className="block mt-1">
-                <motion.span
-                  {...wordAnim(0.41)}
-                  className="inline-block"
-                   style={{ color: "hsl(161 68% 70%)" }}
-                >
-                  Lebih Mudah
-                </motion.span>
-              </span>
-            </h1>
-
-          {/* Sub — blur-fade */}
-            <motion.p
-              {...fadeBlurUp(0.5, reduced ?? false)}
-              className="mt-6 text-[1.0625rem] text-white/62 leading-[1.65] max-w-[420px]"
-            >
-              VIREON merapikan semua yang terjadi di ruang baca — dari menemukan
-              buku sampai menutup transaksi — biar lebih banyak waktu buat membaca.
-            </motion.p>
-
-            {/* CTAs — spring scale-in */}
-            <motion.div
-              initial={reduced ? {} : { opacity: 0, scale: 0.93, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              transition={{ type: "spring", stiffness: 120, damping: 14, delay: 0.62 }}
-              className="mt-8 flex flex-wrap items-center gap-3"
-            >
-              <div ref={primaryCtaRef} className="inline-flex will-change-transform">
-                <Link
-                  href="/login"
-                  data-testid="link-hero-login"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] px-5 py-3 text-[14px] font-semibold text-white transition-[background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-950"
-                  style={{
-                    background: "hsl(161 52% 38%)",
-                    boxShadow: "0 1px 4px rgba(0,0,0,0.35), 0 0 0 1px hsl(161 52% 55% / 0.35)",
-                  }}
-                  onMouseEnter={(e) => { (e.currentTarget as HTMLAnchorElement).style.background = "hsl(161 52% 44%)"; }}
-                  onMouseLeave={(e) => { (e.currentTarget as HTMLAnchorElement).style.background = "hsl(161 52% 38%)"; }}
-                >
-                  Masuk ke Sistem
-                  <ChevronRight className="w-4 h-4" />
-                </Link>
-              </div>
-              <button
-                onClick={() => scrollTo("how")}
-                data-testid="button-hero-how"
-                className="inline-flex items-center gap-2 px-5 py-3 text-[14px] font-medium text-white/80 bg-white/10 border border-white/20 rounded-[10px] hover:bg-white/16 hover:border-white/32 hover:text-white transition-all duration-150 active:scale-[0.98] min-h-[44px] backdrop-blur-sm"
-              >
-                Lihat Cara Kerja
-              </button>
-            </motion.div>
-
-            {/* Trust signals — staggered slide from left */}
-            <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2">
-              {["Koleksi dan anggota", "Alur peminjaman", "Laporan perpustakaan"].map((item, i) => (
-                <motion.div
-                  key={item}
-                  initial={reduced ? {} : { opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.45, delay: 0.72 + i * 0.1, ease: E_OUT }}
-                  className="flex items-center gap-1.5 text-[12.5px] text-white/48"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: "hsl(161 52% 62%)" }} />
-                  {item}
-                </motion.div>
-              ))}
-            </div>
-          </div>
-
-          {/* Right — editorial book illustration with subtle scroll depth */}
-          <motion.div
-            initial={reduced ? {} : { opacity: 0, x: 28, scale: 0.97 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            transition={{ duration: 0.7, delay: 0.14, ease: E_OUT }}
-            className="relative w-full"
-          >
-            {/* Ambient glow */}
-            <div
-              ref={ambientRef}
-              className="absolute -inset-12 pointer-events-none"
-              style={{ background: "radial-gradient(ellipse 75% 65% at 50% 50%, hsl(161 52% 55% / 0.18) 0%, transparent 70%)" }}
-              aria-hidden="true"
-            />
-
-            {/* Subtle perpetual float */}
-            <motion.div style={reduced ? {} : { y: previewY }}>
-              <LibraryIllustration reduced={reduced ?? false} />
-            </motion.div>
-          </motion.div>
-        </div>
-      </motion.div>
-
-      {/* Bottom fade */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-36 pointer-events-none"
-        style={{ background: "linear-gradient(to bottom, transparent, #fbfaf6)" }}
-        aria-hidden="true"
-      />
-    </section>
-  );
-}
-
-function LandingHeroEditorial() {
-  const heroRef = useRef<HTMLElement>(null);
-  const primaryCtaRef = useGsapMagnetic<HTMLDivElement>();
-  const { data: stats, isLoading: statsLoading } = useLandingStats();
-  useGsapHeroChoreography(heroRef);
-
-  return (
-    <section
-      ref={heroRef}
-      data-gsap="hero"
-      className="landing-hero relative flex min-h-[640px] items-center overflow-hidden pt-[60px] lg:min-h-[700px]"
-    >
-      <div data-gsap="hero-grid" className="landing-paper-grid pointer-events-none absolute inset-0 opacity-50" aria-hidden="true" />
-      <div className="relative mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:px-8 lg:py-24">
-        <div data-gsap="hero-copy" className="max-w-xl">
-          <p data-gsap="hero-kicker" className="landing-kicker mb-6">Sistem manajemen perpustakaan</p>
-          <h1 data-gsap="hero-title" className="landing-display max-w-[620px] text-[3rem] leading-[0.96] text-[#24352f] sm:text-[4.25rem] lg:text-[4.8rem]">
-            <span className="block overflow-hidden"><span data-gsap="hero-title-line">Kelola</span></span>
-            <span className="block overflow-hidden"><span data-gsap="hero-title-line">perpustakaan</span></span>
-            <span className="block overflow-hidden"><span data-gsap="hero-title-line">dengan lebih</span></span>
-            <span className="block overflow-hidden"><span data-gsap="hero-title-line">jelas.</span></span>
-          </h1>
-          <p data-gsap="hero-description" className="mt-7 max-w-[470px] text-[1.02rem] leading-[1.7] text-[#53645d] sm:text-[1.08rem]">
-             VIREON merapikan katalog, anggota, peminjaman, pengembalian, dan laporan dalam satu ruang kerja.
-          </p>
-          <div data-gsap="hero-actions" className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <div ref={primaryCtaRef} className="inline-flex will-change-transform">
-              <Link
-                href="/login"
-                data-testid="link-hero-login"
-                className="inline-flex min-h-[46px] items-center gap-2 bg-[#285b4c] px-5 py-3 text-[14px] font-semibold text-[#fbfaf6] transition-colors hover:bg-[#1f493d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#285b4c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f5f3ed]"
-              >
-                Masuk ke Sistem
-                <ChevronRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <button
-              onClick={() => scrollTo("how")}
-              data-testid="button-hero-how"
-              className="landing-outline-link inline-flex min-h-[46px] items-center gap-2 border-b px-0 py-3 text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#285b4c] focus-visible:ring-offset-2"
-            >
-              Lihat Cara Kerja
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
-          <div data-gsap="hero-proof" className="mt-10 grid max-w-[470px] grid-cols-1 gap-2 border-t border-[#27453b]/15 pt-5 text-[12px] text-[#68736d] sm:grid-cols-3 sm:gap-5">
-            {["Koleksi terpusat", "Transaksi tercatat", "Laporan terukur"].map((item) => (
-              <div key={item} className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#285b4c]" aria-hidden="true" />
-                <span>{item}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div data-gsap="hero-visual" className="relative mx-auto w-full max-w-[620px]">
-          <div data-gsap-hero-tilt className="landing-hero-visual relative overflow-hidden p-5 sm:p-7">
-            <div data-gsap="hero-panel-head" className="relative z-10 flex items-center justify-between border-b border-[#27453b]/15 pb-4">
-              <div>
-                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#285b4c]">VIREON / Library system</p>
-                <h2 className="mt-2 text-[19px] font-semibold tracking-[-0.03em] text-[#24352f] sm:text-[22px]">Ringkasan perpustakaan</h2>
-              </div>
-              <BookOpen className="h-5 w-5 text-[#285b4c]" strokeWidth={1.6} aria-hidden="true" />
-            </div>
-            <div data-gsap="hero-panel-body" className="relative z-10 mt-6 grid grid-cols-[1.2fr_0.8fr] gap-6">
-              <div className="space-y-4">
-                <div data-gsap="hero-status" className="border-l-2 border-[#285b4c] pl-4">
-                  <p className="text-[12px] text-[#68736d]">Total koleksi buku</p>
-                  <p className="mt-1 text-[30px] font-semibold tabular-nums tracking-[-0.06em] text-[#24352f]">
-                    {stats ? fmt(stats.totalBooks) : statsLoading ? "…" : "—"}
-                  </p>
-                  <p className="mt-1 text-[10px] text-[#68736d]">judul tercatat di VIREON</p>
-                </div>
-                <div className="space-y-3 border-t border-[#27453b]/15 pt-4">
-                  {[
-                    ["Koleksi", "Kelola buku dan kategori"],
-                    ["Anggota", "Pantau data pembaca"],
-                    ["Peminjaman", "Catat setiap transaksi"],
-                  ].map(([label, desc]) => (
-                    <div data-gsap="hero-row" key={label} className="flex items-center justify-between gap-3 border-b border-[#27453b]/10 pb-3 last:border-0 last:pb-0">
-                      <span className="text-[12px] font-semibold text-[#24352f]">{label}</span>
-                      <span className="text-right text-[10px] leading-4 text-[#68736d]">{desc}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="hidden border-l border-[#27453b]/15 pl-6 sm:block">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-[#68736d]">Alur kerja</p>
-                <div className="mt-5 space-y-5">
-                  {["Daftarkan koleksi", "Catat transaksi", "Pantau laporan"].map((label, index) => (
-                    <div data-gsap="hero-row" key={label} className="flex items-start gap-3">
-                      <span className="font-mono text-[10px] text-[#285b4c]">0{index + 1}</span>
-                      <span className="text-[12px] leading-4 text-[#24352f]">{label}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div data-gsap="hero-panel-foot" className="relative z-10 mt-7 flex items-center justify-between border-t border-[#27453b]/15 pt-4">
-              <span className="text-[10px] text-[#68736d]">Satu ruang untuk seluruh aktivitas baca</span>
-               <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#285b4c]">WORKSPACE</span>
-            </div>
-          </div>
-          <div className="absolute -bottom-5 -left-5 hidden h-20 w-20 border-b border-l border-[#285b4c]/35 sm:block" aria-hidden="true" />
-          <div className="absolute -right-5 -top-5 hidden h-20 w-20 border-r border-t border-[#285b4c]/35 sm:block" aria-hidden="true" />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── Marquee Ticker ───────────────────────────────────────────────────────────
-// A content-width duplicated track loops seamlessly; hover pauses in place.
-
-function MarqueeTicker() {
-  return (
-    <div
-      className="vireon-marquee relative overflow-hidden border-y border-[#27453b]/20 py-3.5"
-      aria-label="Ruang lingkup VIREON"
-    >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
-        <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#b8d0c4]">Lingkup sistem</span>
-        <div className="vireon-marquee-track flex min-w-0 flex-1 items-center justify-end gap-x-6 overflow-hidden" data-gsap-marquee data-testid="landing-marquee-track">
-          {MARQUEE_ITEMS.map((item) => (
-            <span key={item} className="shrink-0 text-[11px] font-medium text-[#e2eee7]/80">
-              {item}
-              <span className="ml-6 text-[#a5c8b6]/50" aria-hidden="true">/</span>
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Stats ────────────────────────────────────────────────────────────────────
-// Each card enters from a unique direction; numbers count up when visible.
-
-function AnimatedStatCard({
-  label, value, icon: Icon, index, isLoading, reduced,
+/** Fade + rise once the block enters the viewport. Static when motion is reduced. */
+function Reveal({
+  children,
+  delay = 0,
+  className,
 }: {
-  label: string;
-  value: number | undefined;
-  icon: React.ElementType;
-  index: number;
-  isLoading: boolean;
-  reduced: boolean;
+  children: ReactNode;
+  delay?: number;
+  className?: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const isInView = useInView(ref, { once: true, margin: "-80px" });
-  const hasValue = value !== undefined;
-  const isZero = !isLoading && value === 0;
-  const count = useCountUp(value ?? 0, isInView && !isLoading && hasValue, 1.2, reduced);
-
-  // Keep one restrained entrance pattern for every stat card.
+  const reduced = useReducedMotion();
+  if (reduced) return <div className={className}>{children}</div>;
   return (
     <motion.div
-      ref={ref}
-      initial={false}
-      animate={isInView ? { x: 0, y: 0, opacity: 1, rotate: 0, scale: 1 } : {}}
-      transition={{ duration: 0.72, delay: index * 0.1, ease: E_OUT }}
-      whileHover={reduced ? {} : { y: -1, transition: { duration: 0.2, ease: E_OUT } }}
-      className="group relative px-5 py-8 transition-colors duration-200 hover:bg-[#285b4c]/[0.025] lg:px-8"
-      role="group"
-      aria-label={`${label}: ${isLoading ? "memuat" : hasValue ? fmt(value) : "belum tersedia"}`}
-      data-testid={`stat-landing-${index}`}
+      className={className}
+      initial={{ opacity: 0, y: 40 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.25 }}
+      transition={{ duration: 0.9, delay, ease: EASE }}
     >
-      <div
-        className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none"
-        style={{ background: "hsl(161 52% 26% / 0.025)" }}
-      />
-      <div className="relative">
-        <div className="mb-3 flex items-center justify-between">
-          <span className={`relative flex h-7 w-7 items-center justify-center rounded-lg transition-[background-color,transform] duration-200 group-hover:scale-105 ${
-            isZero ? "bg-slate-100" : "bg-emerald-50"
-          }`}>
-            <Icon className="h-4 w-4" strokeWidth={1.75} style={{ color: "hsl(161 52% 38%)" }} />
-            {isZero && (
-              <span
-                className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border-2 border-white bg-slate-300 transition-colors duration-200 group-hover:bg-[hsl(161_52%_44%)]"
-                aria-hidden="true"
-              />
-            )}
-          </span>
-        </div>
-        {isLoading ? (
-          <Sk w="w-16" h="h-8" />
-        ) : (
-          <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
-            <p
-              className={`text-[2rem] font-extrabold tabular-nums tracking-tight leading-none transition-colors duration-200 ${
-                isZero ? "text-slate-700 group-hover:text-[hsl(161_52%_30%)]" : "text-slate-900"
-              }`}
-              data-testid={`text-landing-stat-value-${index}`}
-            >
-              {hasValue ? fmt(count) : "—"}
-            </p>
-            {isZero && (
-              <span className="mb-0.5 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/80 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-400 transition-[border-color,color] duration-200 group-hover:border-emerald-200 group-hover:text-emerald-700">
-                Siap diisi
-              </span>
-            )}
-          </div>
-        )}
-        <p className="mt-2 text-[13px] text-slate-500 font-medium">{label}</p>
-        {isZero && (
-          <div
-            className="mt-3 h-px w-8 origin-left scale-x-50 bg-slate-200 transition-[transform,background-color] duration-300 group-hover:scale-x-100 group-hover:bg-emerald-300"
-            aria-hidden="true"
-          />
-        )}
-      </div>
+      {children}
     </motion.div>
   );
 }
 
-function StatsSection() {
-  const { data: stats, isLoading, isError, isFetching, refetch } = useLandingStats();
+/** Shared catalog sample used by every product visual on the page. */
+function useShowcaseBooks(limit = 12) {
+  const { data, isLoading, isError } = usePublicCatalog("", null, false);
+  const books = useMemo(() => (data ?? []).slice(0, limit), [data, limit]);
+  return { books, isLoading, isError };
+}
+
+// ─── Cover art ───────────────────────────────────────────────────────────────
+// Real cover when the catalog has one, otherwise a typographic cover derived
+// from the title so every book still looks intentional.
+
+const COVER_PALETTES = [
+  ["#0f3d33", "#e9d8a6"],
+  ["#1d3557", "#f1faee"],
+  ["#7f2b2b", "#f6e7cb"],
+  ["#2f2a24", "#e7c582"],
+  ["#264653", "#e9f5db"],
+  ["#5b3a6b", "#f3e8ff"],
+  ["#b5562b", "#fff4e6"],
+  ["#1f2937", "#a7f3d0"],
+] as const;
+
+function hash(text: string): number {
+  let h = 0;
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+function CoverArt({
+  book,
+  seed = 0,
+  className = "",
+  showText = true,
+}: {
+  book?: Pick<PublicCatalogBook, "title" | "author" | "coverUrl"> | null;
+  seed?: number;
+  className?: string;
+  showText?: boolean;
+}) {
+  const [bg, fg] = COVER_PALETTES[(book ? hash(book.title) : seed) % COVER_PALETTES.length];
+
+  if (book?.coverUrl) {
+    return (
+      <div className={`vx-cover ${className}`} style={{ background: bg }}>
+        <img src={book.coverUrl} alt="" loading="lazy" decoding="async" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`vx-cover flex flex-col justify-between p-[0.75em] ${className}`}
+      style={{ background: bg, color: fg }}
+      aria-hidden="true"
+    >
+      <div className="h-[2px] w-1/3 rounded-full opacity-70" style={{ background: fg }} />
+      {showText && book ? (
+        <>
+          <p className="line-clamp-4 font-[Newsreader,Georgia,serif] text-[clamp(8px,1.1em,15px)] font-semibold leading-[1.1]">
+            {book.title}
+          </p>
+          <p className="truncate text-[0.6em] uppercase tracking-[0.12em] opacity-75">{book.author}</p>
+        </>
+      ) : (
+        <div className="space-y-[6%]">
+          <div className="h-[5%] min-h-[3px] w-4/5 rounded-full opacity-80" style={{ background: fg }} />
+          <div className="h-[5%] min-h-[3px] w-3/5 rounded-full opacity-50" style={{ background: fg }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Global nav ──────────────────────────────────────────────────────────────
+
+// Inside the Android app the download chapter is pointless, so it is omitted.
+const NAV_LINKS = [
+  { label: "Cara kerja", id: "how" },
+  { label: "Fitur", id: "features" },
+  { label: "Tentang", id: "about" },
+  ...(isNativeApp ? [] : [{ label: "Android", id: "android" }]),
+] as const;
+
+function GlobalNav() {
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  const [overDark, setOverDark] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setScrolled(window.scrollY > 8);
+      // Match the bar to the chapter underneath it, like a product page.
+      const below = document.elementFromPoint(window.innerWidth / 2, NAV_HEIGHT + 2);
+      setOverDark(Boolean(below?.closest(".vx-dark")));
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const close = (e: MediaQueryListEvent | MediaQueryList) => e.matches && setMenuOpen(false);
+    close(desktop);
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, []);
+
+  const navigate = useCallback((id: string) => {
+    setMenuOpen(false);
+    window.setTimeout(() => scrollToId(id), 80);
+  }, []);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+
+  return (
+    <>
+      <header
+        className="vx-nav fixed inset-x-0 top-0 z-50"
+        data-scrolled={scrolled}
+        data-menu={menuOpen}
+        data-theme={overDark && !menuOpen ? "dark" : "light"}
+      >
+        <div className="mx-auto flex h-12 max-w-[1024px] items-center justify-between px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2" aria-label="VIREON Library — beranda">
+            <img src={VIREON_LOGO} alt="" className="h-6 w-6 object-contain" loading="eager" decoding="sync" />
+            <span className="vx-nav-brand text-[14px] font-semibold tracking-[0.02em]">
+              VIREON
+            </span>
+          </Link>
+
+          <nav className="hidden items-center gap-7 md:flex" aria-label="Navigasi utama">
+            {NAV_LINKS.map(({ label, id }) => (
+              <button key={id} type="button" onClick={() => navigate(id)} className="vx-nav-link">
+                {label}
+              </button>
+            ))}
+            <Link href="/catalog" className="vx-nav-link">Katalog</Link>
+            <Link href="/request-status" className="vx-nav-link">Cek status</Link>
+          </nav>
+
+          <div className="hidden items-center md:flex">
+            <Link
+              href="/login"
+              className="vx-nav-cta rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors"
+            >
+              Masuk
+            </Link>
+          </div>
+
+          <button
+            ref={toggleRef}
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="vx-nav-toggle flex h-10 w-10 items-center justify-center rounded-full md:hidden"
+            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+            aria-expanded={menuOpen}
+            aria-controls="vireon-mobile-menu"
+            data-testid="button-mobile-menu-toggle"
+          >
+            <MobileMenuMark open={menuOpen} />
+          </button>
+        </div>
+      </header>
+
+      <LandingMobileMenu open={menuOpen} onClose={closeMenu} onNavigate={navigate} toggleRef={toggleRef} />
+    </>
+  );
+}
+
+// ─── Hero ────────────────────────────────────────────────────────────────────
+
+function LaptopCatalog({ books, isLoading }: { books: PublicCatalogBook[]; isLoading: boolean }) {
+  const { data: stats } = useLandingStats();
+  const cells = books.length > 0 ? books.slice(0, 8) : Array.from({ length: 8 }, () => null);
+
+  return (
+    <div className="flex h-full bg-[#fbfbfd] text-left text-[#1d1d1f]">
+      {/* Sidebar */}
+      <aside className="hidden w-[22%] shrink-0 flex-col gap-1 border-r border-black/[0.06] bg-[#f5f5f7] p-[1.6%] sm:flex">
+        <div className="mb-[8%] flex items-center gap-1.5">
+          <img src={VIREON_LOGO} alt="" className="h-[1.1em] w-[1.1em]" />
+          <span className="text-[0.75em] font-semibold">VIREON</span>
+        </div>
+        {[
+          { icon: LayoutGrid, label: "Ringkasan" },
+          { icon: BookOpen, label: "Koleksi", active: true },
+          { icon: ArrowLeftRight, label: "Sirkulasi" },
+          { icon: Users, label: "Anggota" },
+          { icon: Library, label: "Rak" },
+          { icon: BarChart3, label: "Laporan" },
+        ].map(({ icon: Icon, label, active }) => (
+          <div
+            key={label}
+            className={`flex items-center gap-[0.5em] rounded-md px-[0.5em] py-[0.35em] text-[0.62em] ${
+              active ? "bg-white font-semibold text-[#0a8a63] shadow-sm" : "text-[#6e6e73]"
+            }`}
+          >
+            <Icon className="h-[1.1em] w-[1.1em]" strokeWidth={1.8} />
+            {label}
+          </div>
+        ))}
+      </aside>
+
+      {/* Main */}
+      <div className="flex min-w-0 flex-1 flex-col p-[2.2%]">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[0.55em] font-medium uppercase tracking-[0.12em] text-[#6e6e73]">Koleksi</p>
+            <p className="text-[1.05em] font-bold tracking-[-0.03em]">Semua buku</p>
+          </div>
+          <div className="flex w-[42%] items-center gap-1.5 rounded-full bg-black/[0.05] px-[0.8em] py-[0.4em] text-[0.58em] text-[#6e6e73]">
+            <Search className="h-[1.1em] w-[1.1em]" />
+            Cari judul, pengarang, ISBN
+          </div>
+        </div>
+
+        <div className="mt-[2.5%] flex gap-[1.5%] text-[0.55em]">
+          {[
+            ["Judul", stats ? fmt(stats.totalBooks) : "—"],
+            ["Tersedia", stats ? fmt(stats.availableBooks) : "—"],
+            ["Anggota", stats ? fmt(stats.totalMembers) : "—"],
+          ].map(([label, value]) => (
+            <div key={label} className="flex-1 rounded-lg bg-white px-[0.9em] py-[0.6em] shadow-[0_1px_2px_rgba(0,0,0,0.06)]">
+              <p className="text-[#6e6e73]">{label}</p>
+              <p className="mt-0.5 text-[1.7em] font-bold tabular-nums tracking-[-0.04em]">{value}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-[3%] grid flex-1 grid-cols-4 gap-[2.2%]">
+          {cells.map((book, i) => (
+            <div key={book?.id ?? i} className="min-w-0">
+              <CoverArt
+                book={book}
+                seed={i}
+                className={`aspect-[2/3] w-full text-[0.62em] ${isLoading ? "animate-pulse" : ""}`}
+                showText={Boolean(book)}
+              />
+              {book && (
+                <div className="mt-[0.35em] min-w-0 text-[0.5em] leading-tight">
+                  <p className="truncate font-semibold">{book.title}</p>
+                  <p className={book.availableCopies > 0 ? "text-[#0a8a63]" : "text-[#6e6e73]"}>
+                    {book.availableCopies > 0 ? `${fmt(book.availableCopies)} tersedia` : "Sedang dipinjam"}
+                  </p>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Hero() {
   const reduced = useReducedMotion();
+  const deviceRef = useRef<HTMLDivElement>(null);
+  const { books, isLoading } = useShowcaseBooks(8);
+  const { scrollYProgress } = useScroll({ target: deviceRef, offset: ["start end", "center center"] });
+  const scale = useTransform(scrollYProgress, [0, 1], [0.86, 1]);
+  const rotateX = useTransform(scrollYProgress, [0, 1], [14, 0]);
+
+  const intro = (delay: number) =>
+    reduced
+      ? {}
+      : {
+          initial: { opacity: 0, y: 24 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 1, delay, ease: EASE },
+        };
+
+  return (
+    <section className="relative overflow-hidden bg-white pt-12">
+      <div className="mx-auto max-w-[1024px] px-4 pt-16 text-center sm:px-6 sm:pt-24">
+        <motion.p {...intro(0)} className="vx-eyebrow">VIREON Library</motion.p>
+        <motion.h1 {...intro(0.08)} className="vx-display mx-auto mt-3 max-w-[14ch]">
+          Perpustakaan, <span className="vx-gradient-text">versi terbaiknya.</span>
+        </motion.h1>
+        <motion.p {...intro(0.18)} className="vx-lead mx-auto mt-6 max-w-[34ch]">
+          Temukan buku, ajukan pinjaman, dan pantau statusnya dari mana saja. Tanpa kartu kertas. Tanpa antre.
+        </motion.p>
+        <motion.div {...intro(0.28)} className="mt-9 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+          <Link href="/catalog" className="vx-btn vx-btn-primary" data-testid="link-hero-catalog">
+            Jelajahi koleksi
+          </Link>
+          <Link href="/login" className="vx-link" data-testid="link-hero-login">
+            Masuk ke ruang kerja <ChevronRight className="h-4 w-4" />
+          </Link>
+        </motion.div>
+      </div>
+
+      <div className="relative mx-auto mt-16 max-w-[1100px] px-4 pb-24 sm:mt-20 sm:px-8 sm:pb-32 [perspective:1600px]">
+        <div className="vx-glow pointer-events-none absolute inset-x-[10%] top-[8%] h-[70%]" aria-hidden="true" />
+        <motion.div
+          ref={deviceRef}
+          style={reduced ? undefined : { scale, rotateX, transformOrigin: "50% 100%" }}
+          className="relative"
+          role="img"
+          aria-label="Tampilan katalog VIREON di laptop"
+        >
+          <div className="vx-laptop-screen">
+            <div className="aspect-[16/10] overflow-hidden rounded-[8px] text-[clamp(7px,1.45vw,16px)]">
+              <LaptopCatalog books={books} isLoading={isLoading} />
+            </div>
+          </div>
+          <div className="vx-laptop-base" />
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+// ─── Statement (scroll-linked word reveal) ───────────────────────────────────
+
+const STATEMENT =
+  "VIREON tahu di rak mana setiap judul berada, siapa yang sedang membacanya, dan kapan ia kembali. Jadi pustakawan bisa fokus pada hal yang paling penting: pembaca.";
+
+function StatementWord({
+  word,
+  index,
+  total,
+  progress,
+}: {
+  word: string;
+  index: number;
+  total: number;
+  progress: MotionValue<number>;
+}) {
+  const start = index / total;
+  const opacity = useTransform(progress, [start, start + 1 / total], [0.16, 1]);
+  return (
+    <motion.span style={{ opacity }} className="inline">
+      {word}{" "}
+    </motion.span>
+  );
+}
+
+function Statement() {
+  const reduced = useReducedMotion();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.45"] });
+  const words = STATEMENT.split(" ");
+
+  return (
+    <section id="about" className="vx-dark scroll-mt-12 py-28 sm:py-40">
+      <div className="mx-auto max-w-[980px] px-6">
+        <p className="vx-eyebrow mb-6">Bukan sekadar daftar buku</p>
+        <p ref={ref} className="vx-headline text-[clamp(2rem,4.6vw,3.5rem)] leading-[1.12]">
+          {reduced
+            ? STATEMENT
+            : words.map((word, i) => (
+                <StatementWord key={i} word={word} index={i} total={words.length} progress={scrollYProgress} />
+              ))}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+// ─── Numbers ─────────────────────────────────────────────────────────────────
+
+function Numbers() {
+  const { data: stats, isLoading, isError, refetch, isFetching } = useLandingStats();
 
   const items = [
-    { label: "Total Koleksi Buku", value: stats?.totalBooks, icon: BookMarked },
-    { label: "Anggota Terdaftar", value: stats?.totalMembers, icon: Users },
-    { label: "Total Peminjaman", value: stats?.totalBorrowings, icon: ArrowLeftRight },
-    { label: "Judul Buku Tersedia", value: stats?.availableBooks, icon: CheckCircle2 },
+    { value: stats?.totalBooks, label: "judul dalam koleksi" },
+    { value: stats?.availableBooks, label: "judul siap dipinjam sekarang" },
+    { value: stats?.totalMembers, label: "pembaca terdaftar" },
+    { value: stats?.totalBorrowings, label: "peminjaman tercatat" },
   ];
 
   return (
-    <section className="landing-stats border-b border-slate-100" aria-label="Statistik perpustakaan">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between border-b border-[#27453b]/10 py-4">
-          <p className="landing-section-label">Gambaran ruang baca</p>
-          <p className="hidden text-[11px] text-[#68736d] sm:block">Data yang tersedia di sistem saat ini</p>
-        </div>
-        <div className="landing-stat-grid grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-slate-100">
-          {items.map(({ label, value, icon }, i) => (
-            <AnimatedStatCard
-              key={label}
-              label={label}
-              value={value}
-              icon={icon}
-              index={i}
-              isLoading={isLoading}
-              reduced={reduced ?? false}
-            />
+    <section className="vx-dark border-t border-white/10 pb-28 pt-20 sm:pb-36" aria-label="Statistik perpustakaan">
+      <div className="mx-auto max-w-[980px] px-6">
+        <Reveal>
+          <h2 className="vx-title max-w-[18ch]">Angka yang nyata, bukan hiasan.</h2>
+          <p className="vx-body mt-3 max-w-[46ch]">
+            Langsung dari database perpustakaan dan diperbarui otomatis setiap 30 detik.
+          </p>
+        </Reveal>
+
+        <div className="mt-14 grid grid-cols-1 gap-x-12 gap-y-12 sm:grid-cols-2">
+          {items.map(({ value, label }, i) => (
+            <Reveal key={label} delay={i * 0.06} className="border-t border-white/15 pt-6">
+              <p
+                className="vx-gradient-text text-[clamp(3.5rem,9vw,6rem)] font-bold leading-none tracking-[-0.05em] tabular-nums"
+                data-testid={`text-landing-stat-value-${i}`}
+              >
+                {value !== undefined ? fmt(value) : isLoading ? "…" : "—"}
+              </p>
+              <p className="mt-3 text-[1.1875rem] font-medium text-[#f5f5f7]">{label}</p>
+            </Reveal>
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-6 py-3 lg:px-8">
-          <p className="flex items-center gap-2 text-[11px] text-slate-500" role="status" aria-live="polite">
-            <span
-              className={`h-1.5 w-1.5 shrink-0 rounded-full ${isError ? "bg-amber-400" : stats ? "bg-emerald-500" : "bg-slate-300"}`}
-              aria-hidden="true"
-            />
-            {isLoading
-              ? "Mengambil total perpustakaan…"
-              : isError
-                ? stats
-                  ? "Menampilkan data terakhir. Pembaruan belum berhasil."
-                  : "Total perpustakaan belum dapat dimuat."
-                : "Data asli perpustakaan · diperbarui otomatis"}
-          </p>
+
+        <div className="mt-12 flex flex-wrap items-center gap-4 text-[0.875rem] text-[#a1a1a6]" role="status" aria-live="polite">
+          <span className={`h-2 w-2 rounded-full ${isError ? "bg-amber-400" : stats ? "bg-[#3ddc97]" : "bg-white/30"}`} aria-hidden="true" />
+          {isLoading
+            ? "Mengambil data perpustakaan…"
+            : isError
+              ? stats
+                ? "Menampilkan data terakhir — pembaruan belum berhasil."
+                : "Data perpustakaan belum dapat dimuat."
+              : "Tersambung ke data langsung"}
           {isError && (
             <button
               type="button"
               onClick={() => void refetch()}
               disabled={isFetching}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+              className="vx-link text-[0.875rem] disabled:opacity-50"
             >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               {isFetching ? "Memuat…" : "Coba lagi"}
             </button>
           )}
@@ -1063,608 +506,542 @@ function StatsSection() {
   );
 }
 
-// ─── How It Works ─────────────────────────────────────────────────────────────
-// Connector line draws in; each step enters from left/bottom/right.
+// ─── Journey (sticky phone) ──────────────────────────────────────────────────
 
-function HowItWorksSection() {
-  const reduced = useReducedMotion();
+const STEPS = [
+  {
+    kicker: "Temukan",
+    title: "Cari di seluruh koleksi dalam hitungan detik.",
+    body: "Telusuri berdasarkan judul, pengarang, ISBN, atau kategori. Stok yang tersedia tampil sebelum Anda berjalan ke rak.",
+  },
+  {
+    kicker: "Ajukan",
+    title: "Pinjam tanpa harus antre di meja sirkulasi.",
+    body: "Isi nama, kelas, dan NIS, lalu kirim. Permintaan langsung masuk ke daftar persetujuan pustakawan.",
+  },
+  {
+    kicker: "Pantau",
+    title: "Satu kode untuk mengikuti setiap langkah.",
+    body: "Dari menunggu persetujuan sampai buku kembali ke rak — cek statusnya kapan saja dengan kode permintaan.",
+  },
+] as const;
 
+function PhoneSearch({ books }: { books: PublicCatalogBook[] }) {
+  const rows = books.length > 0 ? books.slice(0, 5) : Array.from({ length: 5 }, () => null);
   return (
-    <section
-      id="how"
-      data-gsap-section
-      data-gsap-pinned-workflow
-      className="landing-workflow-section relative scroll-mt-20 overflow-hidden border-y border-[#27453b]/12 bg-[#eef1eb] py-16 sm:py-20 lg:py-24"
-    >
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-10 lg:grid-cols-[0.72fr_1.28fr] lg:gap-16">
-          <motion.div {...fadeUpView(0, reduced ?? false)} className="max-w-md">
-            <p className="landing-section-label mb-4">Alur kerja</p>
-            <h2 data-gsap-reveal className="text-[2rem] font-semibold leading-[1.05] tracking-[-0.055em] text-[#24352f] sm:text-[2.75rem]">
-              Dari katalog sampai buku kembali.
-            </h2>
-            <p className="mt-5 text-[15px] leading-7 text-[#68736d]">
-              Setiap langkah meninggalkan catatan yang bisa dibaca kembali oleh tim perpustakaan.
-            </p>
-            <div className="mt-8 flex items-center gap-3 border-t border-[#27453b]/15 pt-4 text-[11px] text-[#68736d]">
-              <span className="h-2 w-2 rounded-full bg-[#285b4c]" aria-hidden="true" />
-              Alur katalog dan sirkulasi dalam satu sistem
-            </div>
-          </motion.div>
-
-          <div className="min-w-0">
-            <div data-gsap-workflow-viewport className="landing-workflow-viewport">
-              <div data-gsap-workflow-track className="landing-workflow-track">
-                {HOW_STEPS.map(({ icon: Icon, num, title, desc }, i) => (
-                  <article
-                    key={title}
-                    data-gsap-workflow-panel
-                    className="landing-workflow-panel relative flex min-w-0 flex-col justify-between border-y border-[#27453b]/15 bg-[#fbfaf6] p-5 sm:p-7 lg:p-9"
-                  >
-                    <div className="flex items-center justify-between gap-4 border-b border-[#27453b]/12 pb-4">
-                      <span className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#68736d]">
-                        VIREON / PROCESS {num}
-                      </span>
-                      <span className="flex h-9 w-9 items-center justify-center border border-[#285b4c]/20 text-[#285b4c]">
-                        <Icon className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
-                      </span>
-                    </div>
-
-                    <div className="py-8">
-                      <p className="font-mono text-[11px] tracking-[0.16em] text-[#285b4c]">
-                        CHAPTER {num} / 03
-                      </p>
-                      <h3 className="mt-4 max-w-md text-[1.8rem] font-semibold leading-[1.02] tracking-[-0.055em] text-[#24352f] sm:text-[2.35rem]">
-                        {title}
-                      </h3>
-                      <p className="mt-4 max-w-md text-[14px] leading-6 text-[#68736d]">
-                        {desc}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#27453b]/15 pt-4 text-[11px]">
-                      {i === 0 && (
-                        <>
-                          <span className="font-semibold text-[#24352f]">Judul · pengarang · ISBN</span>
-                          <span className="text-[#68736d]">Data katalog</span>
-                        </>
-                      )}
-                      {i === 1 && (
-                        <>
-                          <span className="font-semibold text-[#24352f]">Anggota · tanggal · buku</span>
-                          <span className="border-l-2 border-[#b5d6bb] pl-2 text-[#68736d]">Transaksi</span>
-                        </>
-                      )}
-                      {i === 2 && (
-                        <>
-                          <span className="font-semibold text-[#24352f]">Status kembali · stok</span>
-                          <span className="border-l-2 border-[#285b4c] pl-2 text-[#285b4c]">Riwayat</span>
-                        </>
-                      )}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-5 flex items-center gap-4">
-              <div className="landing-workflow-progress-track relative h-px flex-1 bg-[#285b4c]/20">
-                <span data-gsap-workflow-progress className="landing-workflow-progress-fill absolute inset-0 origin-left bg-[#285b4c]" />
-              </div>
-              <span className="shrink-0 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#68736d]">
-                Scroll untuk menelusuri
-              </span>
-            </div>
-          </div>
-        </div>
+    <div className="flex h-full flex-col px-[7%] pt-[18%] text-[#1d1d1f]">
+      <p className="text-[1.5em] font-bold tracking-[-0.03em]">Katalog</p>
+      <div className="mt-[5%] flex items-center gap-[0.4em] rounded-[0.8em] bg-black/[0.06] px-[0.8em] py-[0.55em] text-[0.8em] text-[#6e6e73]">
+        <Search className="h-[1.1em] w-[1.1em]" />
+        Judul, pengarang, ISBN
       </div>
-    </section>
-  );
-}
-
-// ─── Features ─────────────────────────────────────────────────────────────────
-// Each bento card has a unique entrance direction + 3D mouse-tilt on hover.
-
-function FeatureCard({
-  feature, index, reduced,
-}: {
-  feature: typeof FEATURES[number];
-  index: number;
-  reduced: boolean;
-}) {
-  const Icon = feature.icon;
-  const isWide = feature.span === "lg:col-span-2";
-
-  return (
-    <motion.div
-      initial={false}
-      whileInView={reduced ? {} : { x: 0, y: 0, opacity: 1, rotate: 0, scale: 1 }}
-      viewport={{ once: true, margin: "-50px" }}
-      transition={reduced ? {} : { duration: 0.68, delay: index * 0.07, ease: E_OUT }}
-      className={`group relative rounded-[3px] p-6 border overflow-hidden cursor-default ${
-        feature.accent
-          ? "border-transparent"
-          : "border-slate-200/70 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)]"
-      } hover:shadow-[0_8px_24px_rgba(31,52,44,0.07)] hover:border-[hsl(161_52%_36%/0.3)] transition-[border-color,box-shadow] duration-200 ${feature.span}`}
-      style={{
-        ...(feature.accent
-          ? { background: "hsl(161 52% 26% / 0.045)", border: "1px solid hsl(161 52% 36% / 0.18)" }
-          : {}),
-      }}
-    >
-      {/* Top accent line on hover */}
-      <div
-        className="absolute inset-x-0 top-0 h-[1.5px] opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-        style={{ background: "linear-gradient(to right, transparent, hsl(161 52% 36% / 0.6) 40%, hsl(161 52% 36% / 0.6) 60%, transparent)" }}
-        aria-hidden="true"
-      />
-
-      {/* Large decorative num */}
-      <div
-        className="absolute top-4 right-5 text-[36px] font-black leading-none select-none opacity-[0.07] tracking-[-0.05em]"
-        style={{ color: "hsl(161 52% 26%)" }}
-        aria-hidden="true"
-      >
-        {feature.num}
-      </div>
-
-      {/* Icon */}
-      <div
-        className="w-10 h-10 rounded-sm flex items-center justify-center mb-5 shrink-0"
-        style={{ background: "hsl(161 52% 26% / 0.09)", border: "1px solid hsl(161 52% 36% / 0.18)" }}
-      >
-        <Icon className="w-[18px] h-[18px]" strokeWidth={1.75} style={{ color: "hsl(161 52% 28%)" }} />
-      </div>
-
-      <h3 className="text-[15px] font-bold text-slate-900 mb-2 tracking-tight">{feature.title}</h3>
-      <p className="text-[13.5px] text-slate-500 leading-relaxed">{feature.desc}</p>
-
-      {isWide && (
-        <div className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-1.5">
-          <CheckCircle2 className="h-3.5 w-3.5" style={{ color: "hsl(161 52% 30%)" }} aria-hidden="true" />
-          <span className="text-[12px] font-semibold" style={{ color: "hsl(161 52% 30%)" }}>
-            Tersedia di VIREON
+      <div className="mt-[5%] flex gap-[0.4em] text-[0.68em]">
+        {["Semua", "Tersedia", "Fiksi"].map((c, i) => (
+          <span key={c} className={`rounded-full px-[0.8em] py-[0.3em] ${i === 0 ? "bg-[#1d1d1f] text-white" : "bg-black/[0.06]"}`}>
+            {c}
           </span>
-        </div>
-      )}
-    </motion.div>
-  );
-}
-
-function PublicCatalogRows() {
-  const listRef = useRef<HTMLDivElement>(null);
-  const { data: books, isLoading, isError } = usePublicCatalog("", null, false);
-  const visibleBooks = books?.slice(0, 3) ?? [];
-  useGsapProductReveal(listRef, visibleBooks.length);
-
-  if (isLoading) {
-    return (
-      <div className="space-y-3 px-3 py-4" role="status" aria-live="polite">
-        <span className="sr-only">Memuat katalog publik</span>
-        {[0, 1, 2].map((item) => (
-          <div key={item} className="flex items-center gap-3" aria-hidden="true">
-            <span className="h-10 w-8 shrink-0 animate-pulse bg-white/10" />
-            <span className="h-3 w-2/3 animate-pulse bg-white/10" />
+        ))}
+      </div>
+      <div className="mt-[6%] space-y-[0.9em]">
+        {rows.map((book, i) => (
+          <div key={book?.id ?? i} className="flex items-center gap-[0.8em]">
+            <CoverArt book={book} seed={i + 2} showText={false} className="aspect-[2/3] w-[17%] shrink-0" />
+            <div className="min-w-0 flex-1">
+              {book ? (
+                <>
+                  <p className="truncate text-[0.82em] font-semibold">{book.title}</p>
+                  <p className="truncate text-[0.68em] text-[#6e6e73]">{book.author}</p>
+                </>
+              ) : (
+                <>
+                  <div className="h-[0.6em] w-3/4 rounded-full bg-black/10" />
+                  <div className="mt-[0.4em] h-[0.5em] w-1/2 rounded-full bg-black/[0.06]" />
+                </>
+              )}
+            </div>
+            <span className={`h-[0.5em] w-[0.5em] shrink-0 rounded-full ${book && book.availableCopies === 0 ? "bg-black/20" : "bg-[#0a8a63]"}`} />
           </div>
         ))}
       </div>
-    );
-  }
-
-  if (isError || visibleBooks.length === 0) {
-    return (
-      <p className="px-3 py-5 text-[11px] leading-5 text-white/65" role="status">
-        {isError ? "Katalog publik sementara tidak dapat dimuat." : "Belum ada buku yang ditampilkan di katalog publik."}
-        {" "}
-        <Link href="/catalog" className="font-semibold text-[#b5d6bb] underline underline-offset-2">
-          Buka katalog
-        </Link>
-      </p>
-    );
-  }
-
-  return (
-    <div ref={listRef}>
-      {visibleBooks.map((book) => (
-        <div
-          key={book.id}
-          data-gsap-product-row
-          className="grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 border-b border-white/10 px-3 py-3 last:border-b-0"
-        >
-          <span
-            data-gsap-product-cover
-            className="flex h-11 w-8 shrink-0 items-center justify-center overflow-hidden border border-white/15 bg-white/10 text-[#b5d6bb]"
-          >
-            {book.coverUrl ? (
-              <img
-                src={book.coverUrl}
-                alt=""
-                loading="lazy"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <BookOpen className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-            )}
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-[11px] font-semibold text-white/90" title={book.title}>
-              {book.title}
-            </span>
-            <span className="mt-1 block truncate text-[10px] text-white/55" title={book.author}>
-              {book.author}{book.categoryName ? ` · ${book.categoryName}` : ""}
-            </span>
-          </span>
-          <span className="text-right">
-            <span className="block font-mono text-[12px] font-semibold tabular-nums text-white/90">
-              {fmt(book.availableCopies)}
-            </span>
-            <span className="block text-[9px] text-white/50">eksemplar</span>
-          </span>
-        </div>
-      ))}
     </div>
   );
 }
 
-function FeaturesSection() {
+function PhoneRequest({ book }: { book: PublicCatalogBook | null }) {
+  return (
+    <div className="flex h-full flex-col px-[7%] pt-[18%] text-[#1d1d1f]">
+      <p className="text-[0.7em] font-semibold uppercase tracking-[0.12em] text-[#0a8a63]">Ajukan peminjaman</p>
+      <div className="mt-[5%] flex items-center gap-[0.8em]">
+        <CoverArt book={book} seed={4} showText={false} className="aspect-[2/3] w-[24%] shrink-0" />
+        <div className="min-w-0">
+          <p className="line-clamp-2 text-[1em] font-bold leading-tight tracking-[-0.02em]">
+            {book?.title ?? "Buku pilihan Anda"}
+          </p>
+          <p className="mt-[0.2em] truncate text-[0.7em] text-[#6e6e73]">{book?.author ?? "Dari katalog VIREON"}</p>
+        </div>
+      </div>
+      <div className="mt-[8%] space-y-[0.6em]">
+        {["Nama lengkap", "Kelas", "NIS / NISN"].map((label) => (
+          <div key={label} className="rounded-[0.7em] border border-black/10 px-[0.8em] py-[0.55em]">
+            <p className="text-[0.6em] text-[#6e6e73]">{label}</p>
+            <div className="mt-[0.3em] h-[0.55em] w-1/2 rounded-full bg-black/10" />
+          </div>
+        ))}
+        <div className="flex items-center justify-between rounded-[0.7em] border border-black/10 px-[0.8em] py-[0.55em]">
+          <p className="text-[0.7em]">Jumlah</p>
+          <p className="text-[0.8em] font-semibold tabular-nums">− 1 +</p>
+        </div>
+      </div>
+      <div className="mt-auto mb-[12%] rounded-[0.8em] bg-[#0a8a63] py-[0.75em] text-center text-[0.8em] font-semibold text-white">
+        Kirim permintaan
+      </div>
+    </div>
+  );
+}
+
+function PhoneStatus() {
+  const steps = [
+    { label: "Permintaan dikirim", done: true },
+    { label: "Disetujui pustakawan", done: true },
+    { label: "Sedang dipinjam", current: true },
+    { label: "Dikembalikan" },
+  ];
+  return (
+    <div className="flex h-full flex-col px-[7%] pt-[18%] text-[#1d1d1f]">
+      <p className="text-[0.7em] font-semibold uppercase tracking-[0.12em] text-[#0a8a63]">Status permintaan</p>
+      <p className="mt-[4%] font-mono text-[0.95em] font-bold tracking-[0.02em]">VRN-2026-••••••••</p>
+      <div className="mt-[5%] inline-flex w-fit items-center gap-[0.4em] rounded-full bg-[#0a8a63]/10 px-[0.8em] py-[0.3em] text-[0.7em] font-semibold text-[#0a8a63]">
+        <Clock3 className="h-[1.1em] w-[1.1em]" />
+        Sedang dipinjam
+      </div>
+      <div className="mt-[10%] space-y-0">
+        {steps.map(({ label, done, current }, i) => (
+          <div key={label} className="flex gap-[0.8em]">
+            <div className="flex flex-col items-center">
+              <span
+                className={`flex h-[1.5em] w-[1.5em] items-center justify-center rounded-full text-white ${
+                  done ? "bg-[#0a8a63]" : current ? "bg-[#1d1d1f]" : "bg-black/10"
+                }`}
+              >
+                {done && <Check className="h-[0.9em] w-[0.9em]" strokeWidth={3} />}
+              </span>
+              {i < steps.length - 1 && <span className={`w-[2px] flex-1 min-h-[2.2em] ${done ? "bg-[#0a8a63]" : "bg-black/10"}`} />}
+            </div>
+            <p className={`pt-[0.15em] text-[0.82em] ${done || current ? "font-semibold" : "text-[#6e6e73]"}`}>{label}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Phone({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`vx-phone ${className}`}>
+      <div className="vx-phone-screen text-[clamp(9px,1.25vw,14px)]">
+        <div className="vx-phone-notch" aria-hidden="true" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Journey() {
   const reduced = useReducedMotion();
+  const ref = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(0);
+  const { books } = useShowcaseBooks(6);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+
+  useMotionValueEvent(scrollYProgress, "change", (v) => {
+    setActive(Math.min(STEPS.length - 1, Math.max(0, Math.floor(v * STEPS.length))));
+  });
+
+  const screens = [
+    <PhoneSearch key="search" books={books} />,
+    <PhoneRequest key="request" book={books[0] ?? null} />,
+    <PhoneStatus key="status" />,
+  ];
 
   return (
-    <section id="features" data-gsap-section className="relative scroll-mt-20 overflow-hidden bg-[#fbfaf6] py-16 sm:py-20 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mb-12 flex flex-col justify-between gap-5 border-b border-[#27453b]/15 pb-6 sm:flex-row sm:items-end">
-          <motion.div {...fadeUpView(0, reduced ?? false)} className="max-w-xl">
-            <p className="landing-section-label mb-4">Ruang kerja</p>
-            <h2 data-gsap-reveal className="text-[2rem] font-semibold leading-[1.08] tracking-[-0.055em] text-[#24352f] sm:text-[2.75rem]">
-              Modul yang mengikuti pekerjaan sehari-hari.
-            </h2>
-          </motion.div>
-          <p className="max-w-xs text-[14px] leading-6 text-[#68736d]">
-            Bukan kumpulan fitur terpisah. Ini adalah daftar kerja yang menyambung dari buku ke transaksi.
-          </p>
-        </div>
-
-        <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
-          <motion.div {...fadeLeftView(0, reduced ?? false)} className="border border-[#27453b]/18 bg-[#173d34] p-5 text-[#eff7ef] sm:p-7">
-            <div className="flex items-start justify-between gap-6 border-b border-white/15 pb-5">
-              <div>
-                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-[#b5d6bb]">01 / Koleksi</p>
-                <h3
-                  data-testid="landing-catalog-heading"
-                  className="landing-catalog-heading mt-3 text-[22px] font-semibold tracking-[-0.04em]"
+    <section id="how" ref={ref} className="vx-alt relative scroll-mt-12" style={{ height: `${STEPS.length * 100 + 40}vh` }}>
+      <div className="sticky top-12 flex h-[calc(100vh-3rem)] flex-col justify-center overflow-hidden">
+        <div className="mx-auto grid w-full max-w-[1024px] grid-cols-1 items-center gap-4 px-6 sm:gap-6 lg:grid-cols-2 lg:gap-16">
+          <div className="order-2 lg:order-1">
+            <p className="vx-eyebrow">Cara kerja</p>
+            <div className="relative mt-3 min-h-[16rem] sm:min-h-[17.5rem]">
+              {STEPS.map((step, i) => (
+                <motion.div
+                  key={step.kicker}
+                  className="absolute inset-0"
+                  initial={false}
+                  animate={{ opacity: active === i ? 1 : 0, y: reduced ? 0 : active === i ? 0 : active > i ? -24 : 24 }}
+                  transition={{ duration: reduced ? 0 : 0.5, ease: EASE }}
+                  aria-hidden={active !== i}
                 >
-                  Katalog buku
-                </h3>
-                <p className="mt-2 max-w-sm text-[13px] leading-5 text-white/60">
-                  Metadata yang dibutuhkan untuk menemukan dan mengelola setiap buku tetap terlihat dalam satu daftar.
-                </p>
-              </div>
-              <BookOpen className="mt-1 h-5 w-5 shrink-0 text-[#b5d6bb]" strokeWidth={1.5} aria-hidden="true" />
-            </div>
-            <div data-gsap-products className="mt-6 overflow-hidden border border-white/15">
-              <div className="grid grid-cols-[1.35fr_0.8fr_0.7fr] gap-3 border-b border-white/15 bg-white/[0.05] px-3 py-2 font-mono text-[9px] uppercase tracking-[0.1em] text-white/45">
-                <span className="col-span-2">Buku dalam katalog</span><span className="text-right">Tersedia</span>
-              </div>
-              <PublicCatalogRows />
-            </div>
-            <div className="mt-5 flex items-center gap-2 text-[11px] text-[#b5d6bb]">
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-              Data katalog publik yang tersedia saat ini
-            </div>
-          </motion.div>
-
-          <motion.div {...fadeRightView(0.08, reduced ?? false)}>
-            <div className="divide-y divide-[#27453b]/15 border-y border-[#27453b]/15" data-gsap-depth="7" data-gsap-lateral="-2">
-              {FEATURES.slice(1).map(({ icon: Icon, title, desc }) => (
-                <div key={title} className="flex min-h-[102px] items-start gap-4 py-5">
-                  <Icon className="mt-1 h-4 w-4 shrink-0 text-[#285b4c]" strokeWidth={1.7} aria-hidden="true" />
-                  <div className="min-w-0">
-                    <h3 className="text-[15px] font-semibold tracking-[-0.02em] text-[#24352f]">{title}</h3>
-                    <p className="mt-1.5 max-w-md text-[13px] leading-5 text-[#68736d]">{desc}</p>
-                  </div>
-                  <ArrowRight className="ml-auto mt-1 hidden h-4 w-4 shrink-0 text-[#285b4c]/45 sm:block" aria-hidden="true" />
-                </div>
+                  <p className="font-mono text-[0.8125rem] text-[#6e6e73]">
+                    0{i + 1} — {step.kicker}
+                  </p>
+                  <h2 className="vx-title mt-3 max-w-[18ch]">{step.title}</h2>
+                  <p className="vx-body mt-4 max-w-[40ch]">{step.body}</p>
+                </motion.div>
               ))}
             </div>
-          </motion.div>
+            <div className="mt-4 flex gap-2" aria-hidden="true">
+              {STEPS.map((s, i) => (
+                <span
+                  key={s.kicker}
+                  className={`h-1.5 rounded-full transition-all duration-500 ${active === i ? "w-8 bg-[#1d1d1f]" : "w-1.5 bg-black/20"}`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="order-1 flex justify-center lg:order-2">
+            <Phone className="w-[min(44vw,21vh,250px)] sm:w-[min(280px,34vh)] lg:w-[300px]">
+              {screens.map((screen, i) => (
+                <motion.div
+                  key={i}
+                  className="absolute inset-0 bg-white"
+                  initial={false}
+                  animate={{ opacity: active === i ? 1 : 0, scale: reduced ? 1 : active === i ? 1 : 0.97 }}
+                  transition={{ duration: reduced ? 0 : 0.5, ease: EASE }}
+                  aria-hidden="true"
+                >
+                  {screen}
+                </motion.div>
+              ))}
+            </Phone>
+          </div>
         </div>
       </div>
     </section>
   );
 }
 
-// ─── About / Benefits ─────────────────────────────────────────────────────────
-// Left text slides from left, right cards stagger from right.
-// Background radial has subtle scroll-driven parallax.
+// ─── Highlights (bento) ──────────────────────────────────────────────────────
 
-function AboutSection() {
-  const reduced = useReducedMotion();
+function Shelf({ books }: { books: PublicCatalogBook[] }) {
+  const items = books.length > 0 ? books : Array.from({ length: 10 }, () => null);
+  const doubled = [...items, ...items];
+  return (
+    <div className="vx-shelf mt-10 overflow-hidden" aria-hidden="true">
+      <div className="vx-shelf-track">
+        {doubled.map((book, i) => (
+          <CoverArt
+            key={i}
+            book={book}
+            seed={i}
+            showText={Boolean(book)}
+            className="aspect-[2/3] w-[104px] shrink-0 text-[13px] sm:w-[128px]"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Highlights() {
+  const { books } = useShowcaseBooks(12);
 
   return (
-    <section
-      id="about"
-      data-gsap-section
-      className="relative scroll-mt-20 overflow-hidden bg-[#eef1eb] py-16 sm:py-20 lg:py-24"
-    >
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-24">
-          <motion.div {...fadeLeftView(0, reduced ?? false)} className="max-w-md">
-            <p className="landing-section-label mb-4">Operasional</p>
-            <h2 data-gsap-reveal className="text-[2rem] font-semibold leading-[1.08] tracking-[-0.055em] text-[#24352f] sm:text-[2.75rem]">
-              Dibuat untuk pekerjaan yang benar-benar terjadi di perpustakaan.
-            </h2>
-            <p className="mt-5 text-[15px] leading-7 text-[#68736d]">
-              Lihat catatan sirkulasi dan inventaris sebagai bagian dari pekerjaan, bukan dekorasi di dashboard.
-            </p>
-            <Link
-              href="/login"
-              className="mt-8 inline-flex min-h-[44px] items-center gap-2 bg-[#285b4c] px-5 py-3 text-[14px] font-semibold text-[#fbfaf6] transition-colors hover:bg-[#1f493d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#285b4c] focus-visible:ring-offset-2 focus-visible:ring-offset-[#eef1eb]"
-            >
-              Masuk ke Sistem
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </motion.div>
+    <section id="features" className="vx-alt scroll-mt-12 pb-24 pt-4 sm:pb-32">
+      <div className="mx-auto max-w-[1024px] px-4 sm:px-6">
+        <Reveal className="px-2 pb-12 pt-16 sm:pt-24">
+          <h2 className="vx-headline max-w-[16ch]">Semua yang dibutuhkan ruang baca.</h2>
+          <p className="vx-lead mt-4 max-w-[40ch]">
+            Untuk pembaca yang ingin cepat menemukan buku, dan pustakawan yang ingin semuanya tercatat.
+          </p>
+        </Reveal>
 
-          <motion.div {...fadeRightView(0.08, reduced ?? false)}>
-            <div className="border-y border-[#27453b]/18" aria-label="Contoh catatan operasional VIREON" data-gsap-focus>
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#27453b]/15 py-5">
-                <div>
-                  <p className="landing-kicker mb-2">Data operasional</p>
-                  <h3 className="text-[17px] font-semibold tracking-[-0.03em] text-[#24352f]">Sirkulasi &amp; inventaris</h3>
-                </div>
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#68736d]">Bidang pencatatan</span>
-              </div>
-              <div className="divide-y divide-[#27453b]/15">
-                {[
-                  { icon: ArrowLeftRight, label: "Peminjaman", detail: "Anggota, tanggal pinjam, dan tenggat pengembalian", status: "TRANSAKSI" },
-                  { icon: BookOpen, label: "Katalog", detail: "Judul, pengarang, kategori, ISBN, dan rak", status: "INVENTARIS" },
-                  { icon: CheckCircle2, label: "Pengembalian", detail: "Tanggal kembali, status, dan ketersediaan stok", status: "PEMBARUAN" },
-                ].map(({ icon: Icon, label, detail, status }, i) => (
-                  <div key={label} className="grid grid-cols-[20px_1fr_auto] items-start gap-4 py-5">
-                    <Icon className="mt-0.5 h-4 w-4 text-[#285b4c]" strokeWidth={1.7} aria-hidden="true" />
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-semibold text-[#24352f]">{label}</p>
-                      <p className="mt-1 text-[12.5px] leading-5 text-[#68736d]">{detail}</p>
-                    </div>
-                    <span className={`border-l-2 pl-2 font-mono text-[9px] uppercase tracking-[0.08em] ${i === 2 ? "border-[#285b4c] text-[#285b4c]" : "border-[#b5d6bb] text-[#68736d]"}`}>
-                      {status}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-6 md:gap-5">
+          {/* Catalog */}
+          <Reveal className="md:col-span-6">
+            <div className="vx-tile vx-tile-dark px-7 pb-10 pt-12 text-center sm:px-12">
+              <p className="vx-eyebrow">Katalog publik</p>
+              <h3 className="vx-title mx-auto mt-2 max-w-[20ch]">Terbuka untuk siapa saja. Tanpa akun.</h3>
+              <p className="vx-body mx-auto mt-3 max-w-[48ch]">
+                Sampul, pengarang, kategori, rak, dan jumlah eksemplar yang tersedia — semuanya bisa dilihat sebelum datang.
+              </p>
+              <Link href="/catalog" className="vx-link mt-5">
+                Buka katalog <ChevronRight className="h-4 w-4" />
+              </Link>
+              <Shelf books={books} />
+            </div>
+          </Reveal>
+
+          {/* Borrow request */}
+          <Reveal className="md:col-span-3">
+            <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
+              <ArrowLeftRight className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
+              <h3 className="vx-title mt-5 text-[1.75rem]">Pinjam tanpa antre.</h3>
+              <p className="vx-body mt-3">
+                Siswa mengajukan pinjaman dari katalog. Pustakawan menyetujui dengan satu ketukan.
+              </p>
+              <div className="mt-auto pt-10">
+                <div className="rounded-2xl border border-black/[0.08] bg-[#fbfbfd] p-4">
+                  <div className="flex items-center justify-between text-[0.8125rem]">
+                    <span className="font-semibold">Permintaan baru</span>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[0.75rem] font-medium text-amber-800">
+                      Menunggu persetujuan
                     </span>
+                  </div>
+                  <div className="mt-4 flex gap-2">
+                    <span className="flex-1 rounded-full bg-[#0a8a63] py-2 text-center text-[0.8125rem] font-semibold text-white">Setujui</span>
+                    <span className="flex-1 rounded-full bg-black/[0.06] py-2 text-center text-[0.8125rem] font-medium">Tolak</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+
+          {/* Request code */}
+          <Reveal className="md:col-span-3" delay={0.05}>
+            <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
+              <Clock3 className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
+              <h3 className="vx-title mt-5 text-[1.75rem]">Satu kode. Semua jawaban.</h3>
+              <p className="vx-body mt-3">
+                Kode permintaan dan NIS dipakai bersama, jadi status siswa lain tidak bisa ditebak.
+              </p>
+              <div className="mt-auto pt-10">
+                <p className="font-mono text-[clamp(1.4rem,3.4vw,2rem)] font-bold tracking-[0.02em] text-[#1d1d1f]">
+                  VRN-2026-<span className="text-[#0a8a63]">••••</span>
+                </p>
+                <Link href="/request-status" className="vx-link mt-3">
+                  Cek status <ChevronRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </Reveal>
+
+          {/* Workspace */}
+          <Reveal className="md:col-span-4">
+            <div className="vx-tile vx-tile-paper flex h-full flex-col p-8 sm:p-10">
+              <p className="vx-eyebrow text-[0.9375rem]">Ruang kerja pustakawan</p>
+              <h3 className="vx-title mt-2 max-w-[20ch]">Sirkulasi yang tidak pernah kehilangan jejak.</h3>
+              <div className="mt-8 divide-y divide-black/[0.08] border-y border-black/[0.08]">
+                {[
+                  { label: "Menunggu persetujuan", tone: "bg-amber-500" },
+                  { label: "Sedang dipinjam", tone: "bg-[#0a8a63]" },
+                  { label: "Terlambat — denda dihitung otomatis", tone: "bg-rose-500" },
+                  { label: "Dikembalikan ke rak", tone: "bg-[#6e6e73]" },
+                ].map(({ label, tone }) => (
+                  <div key={label} className="flex items-center gap-3 py-3.5 text-[0.9375rem] font-medium">
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${tone}`} aria-hidden="true" />
+                    {label}
                   </div>
                 ))}
               </div>
             </div>
-          </motion.div>
+          </Reveal>
+
+          {/* Roles */}
+          <Reveal className="md:col-span-2" delay={0.05}>
+            <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
+              <Users className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
+              <h3 className="vx-title mt-5 text-[1.75rem]">Akses sesuai peran.</h3>
+              <p className="vx-body mt-3">Admin, pustakawan, dan anggota masing-masing melihat yang mereka butuhkan.</p>
+            </div>
+          </Reveal>
+
+          {/* Racks */}
+          <Reveal className="md:col-span-3">
+            <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
+              <Library className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
+              <h3 className="vx-title mt-5 text-[1.75rem]">Setiap rak, terpetakan.</h3>
+              <p className="vx-body mt-3">Kategori dan lokasi rak melekat pada setiap judul, jadi buku selalu bisa ditemukan.</p>
+              <div className="mt-8 grid grid-cols-6 gap-1.5" aria-hidden="true">
+                {Array.from({ length: 18 }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`h-6 rounded-[5px] ${i === 8 ? "bg-[#0a8a63]" : i % 5 === 0 ? "bg-black/[0.12]" : "bg-black/[0.05]"}`}
+                  />
+                ))}
+              </div>
+            </div>
+          </Reveal>
+
+          {/* Reports */}
+          <Reveal className="md:col-span-3" delay={0.05}>
+            <div className="vx-tile vx-tile-dark flex h-full flex-col p-8 sm:p-10">
+              <BarChart3 className="h-7 w-7 text-[#3ddc97]" strokeWidth={1.8} aria-hidden="true" />
+              <h3 className="vx-title mt-5 text-[1.75rem]">Laporan siap dibaca.</h3>
+              <p className="vx-body mt-3">Ringkasan peminjaman, pengembalian, keterlambatan, dan koleksi per periode.</p>
+              <div className="mt-8 flex h-16 items-end gap-1.5" aria-hidden="true">
+                {[38, 52, 44, 70, 58, 84, 66, 92, 74, 100].map((h, i) => (
+                  <span key={i} className="flex-1 rounded-t-[4px] bg-gradient-to-t from-[#0a8a63] to-[#3ddc97]" style={{ height: `${h}%`, opacity: 0.45 + i * 0.055 }} />
+                ))}
+              </div>
+            </div>
+          </Reveal>
         </div>
       </div>
     </section>
   );
 }
 
-// ─── CTA ──────────────────────────────────────────────────────────────────────
-// Word-split headline with variants + staggerChildren.
-// Background orbs drift on scroll via parallax.
+// ─── Android ─────────────────────────────────────────────────────────────────
 
-function CTASection() {
-  const primaryCtaRef = useGsapMagnetic<HTMLDivElement>();
-  const workflowSteps = [
-    { number: "01", label: "Katalog", detail: "Buku dan stok", icon: BookOpen },
-    { number: "02", label: "Sirkulasi", detail: "Pinjam dan kembali", icon: ArrowLeftRight },
-    { number: "03", label: "Riwayat", detail: "Aktivitas mudah ditelusuri", icon: CheckCircle2 },
+function AndroidSection() {
+  const { books } = useShowcaseBooks(6);
+  return (
+    <section id="android" className="vx-dark scroll-mt-12 overflow-hidden pt-24 sm:pt-32">
+      <div className="mx-auto max-w-[1024px] px-6 text-center">
+        <Reveal>
+          <p className="vx-eyebrow inline-flex items-center gap-2">
+            <Smartphone className="h-4 w-4" aria-hidden="true" /> VIREON untuk Android
+          </p>
+          <h2 className="vx-headline mx-auto mt-3 max-w-[14ch]">
+            Perpustakaan, <span className="vx-gradient-text">di saku Anda.</span>
+          </h2>
+          <p className="vx-lead mx-auto mt-5 max-w-[38ch]">
+            Katalog, permintaan pinjam, dan ruang kerja yang sama — dibuat ulang untuk layar ponsel.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+            <a
+              href="https://github.com/Reyhan-irza/Library/releases"
+              className="vx-btn vx-btn-primary"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Unduh APK
+            </a>
+            <Link href="/catalog" className="vx-link">
+              Atau buka di browser <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </Reveal>
+      </div>
+
+      <div className="relative mx-auto mt-16 flex max-w-[1024px] items-end justify-center gap-4 px-6 sm:gap-8" aria-hidden="true">
+        <div className="vx-glow pointer-events-none absolute inset-x-[15%] bottom-0 h-3/4" />
+        <Reveal delay={0.1} className="hidden -mb-16 sm:block">
+          <Phone className="w-[220px]">
+            <div className="absolute inset-0 bg-white"><PhoneRequest book={books[1] ?? null} /></div>
+          </Phone>
+        </Reveal>
+        <Reveal className="relative z-10">
+          <Phone className="w-[min(70vw,270px)]">
+            <div className="absolute inset-0 bg-white"><PhoneSearch books={books} /></div>
+          </Phone>
+        </Reveal>
+        <Reveal delay={0.1} className="hidden -mb-16 sm:block">
+          <Phone className="w-[220px]">
+            <div className="absolute inset-0 bg-white"><PhoneStatus /></div>
+          </Phone>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+// ─── Final CTA ───────────────────────────────────────────────────────────────
+
+function FinalCTA() {
+  return (
+    <section className="bg-white py-28 text-center sm:py-40">
+      <Reveal className="mx-auto max-w-[900px] px-6">
+        <BookOpen className="mx-auto h-10 w-10 text-[#0a8a63]" strokeWidth={1.5} aria-hidden="true" />
+        <h2 className="vx-headline mx-auto mt-6 max-w-[14ch]">Mulai dari satu buku.</h2>
+        <p className="vx-lead mx-auto mt-5 max-w-[36ch]">
+          Jelajahi koleksi sekarang, atau masuk untuk mengelola perpustakaan Anda.
+        </p>
+        <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <Link href="/catalog" className="vx-btn vx-btn-primary" data-testid="link-cta-catalog">
+            Jelajahi koleksi
+          </Link>
+          <Link href="/login" className="vx-btn vx-btn-secondary" data-testid="link-cta-login">
+            Masuk ke ruang kerja
+          </Link>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+// ─── Footer ──────────────────────────────────────────────────────────────────
+
+function Footer() {
+  const year = new Date().getFullYear();
+  const columns = [
+    {
+      title: "Jelajahi",
+      links: [
+        { label: "Katalog", href: "/catalog" },
+        { label: "Cek status permintaan", href: "/request-status" },
+        { label: "Masuk", href: "/login" },
+      ],
+    },
+    {
+      title: "Produk",
+      links: NAV_LINKS.map(({ label, id }) => ({ label, id })),
+    },
   ];
 
   return (
-    <section
-      data-gsap-section
-      className="landing-cta relative overflow-hidden border-t border-[#b5d6bb]/15 py-16 sm:py-20 lg:py-24"
-    >
-      <div data-gsap-curtain aria-hidden="true" />
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-8 md:grid-cols-[minmax(0,1.1fr)_minmax(17rem,0.9fr)] lg:gap-16">
-          <div data-gsap-cta-copy className="max-w-2xl">
-            <p className="mb-4 font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#b5d6bb]">
-              Ruang kerja VIREON
-            </p>
-            <h2
-              data-testid="landing-cta-heading"
-              className="landing-cta-heading text-[2.35rem] font-semibold leading-[1.04] tracking-[-0.05em] text-left text-[#f5f3ed] sm:text-[3.4rem]"
-            >
-              Kelola perpustakaan tanpa kehilangan jejak.
-            </h2>
-            <p className="mt-5 max-w-xl text-[15px] leading-7 text-white/85">
-              Katalog, sirkulasi, dan laporan berada di tempat yang sama — siap dipakai oleh tim perpustakaan.
-            </p>
-          </div>
-          <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
-            <div
-              data-gsap-cta-visual
-              data-testid="landing-cta-visual"
-              aria-hidden="true"
-              className="landing-cta-visual relative w-full"
-            >
-              <div className="landing-cta-visual-card relative overflow-hidden p-4 sm:p-5">
-                <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
-                  <span className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-[#b5d6bb]">
-                    VIREON / Alur kerja
-                  </span>
-                  <span className="shrink-0 font-mono text-[9px] text-white/55">03 langkah</span>
-                </div>
-                <div className="mt-2">
-                  {workflowSteps.map(({ number, label, detail, icon: Icon }) => (
-                    <div
-                      key={number}
-                      className="landing-cta-step grid grid-cols-[2rem_minmax(0,1fr)_1.25rem] items-center gap-3 border-b border-white/10 px-2 py-3 last:border-0"
-                    >
-                      <span className="font-mono text-[10px] text-[#b5d6bb]">{number}</span>
-                      <span className="min-w-0">
-                        <span className="block text-[13px] font-semibold text-[#eff7ef]">{label}</span>
-                        <span className="mt-0.5 block text-[11px] text-white/60">{detail}</span>
-                      </span>
-                      <Icon className="h-4 w-4 text-[#b5d6bb]" strokeWidth={1.7} aria-hidden="true" />
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-2 flex items-center gap-2 border-t border-white/15 pt-3 font-mono text-[9px] uppercase tracking-[0.12em] text-white/55">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#b5d6bb]" />
-                  Satu alur yang terhubung
-                </div>
-              </div>
-            </div>
+    <footer className="vx-footer">
+      <div className="mx-auto max-w-[1024px] px-6 py-10">
+        <p className="border-b border-black/10 pb-4">
+          Data pada halaman ini diambil langsung dari katalog dan statistik publik VIREON. Tampilan perangkat adalah ilustrasi antarmuka.
+        </p>
 
-            <div
-              data-gsap-cta-actions
-              className="flex w-full flex-col items-stretch gap-3 sm:flex-row md:flex-col xl:flex-row"
-            >
-              <div ref={primaryCtaRef} className="inline-flex w-full will-change-transform xl:w-auto">
-                <Link
-                  href="/login"
-                  data-testid="link-cta-login"
-                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 bg-[#fbfaf6] px-6 py-3.5 text-[14px] font-semibold text-[#173d34] transition-[transform,background-color,box-shadow] hover:-translate-y-0.5 hover:bg-[#e8f3e9] hover:shadow-[0_10px_24px_rgba(4,24,19,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b5d6bb] focus-visible:ring-offset-2 focus-visible:ring-offset-[#285b4c] xl:w-auto"
+        <div className="grid grid-cols-2 gap-8 py-8 sm:grid-cols-4">
+          {columns.map((col) => (
+            <div key={col.title}>
+              <h3 className="mb-2.5 font-semibold text-[#1d1d1f]">{col.title}</h3>
+              <ul className="space-y-2">
+                {col.links.map((link) => (
+                  <li key={link.label}>
+                    {"href" in link ? (
+                      <Link href={link.href}>{link.label}</Link>
+                    ) : (
+                      <button type="button" onClick={() => scrollToId(link.id)}>{link.label}</button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <div className="col-span-2">
+            <h3 className="mb-2.5 font-semibold text-[#1d1d1f]">Kerja sama &amp; feedback</h3>
+            <p className="max-w-[34ch]">Punya ide, pertanyaan, atau ingin berkolaborasi? Hubungi kami.</p>
+            <div className="mt-3 flex items-center gap-2">
+              {[
+                { href: "https://wa.me/6281385242876", label: "WhatsApp", icon: MessageCircle },
+                { href: "https://instagram.com/irzalvano_", label: "Instagram @irzalvano_", icon: Instagram },
+                { href: "mailto:irzanour@gmail.com", label: "Email irzanour@gmail.com", icon: Mail },
+                { href: "https://github.com/Reyhan-irza", label: "GitHub Reyhan Irza", icon: Github },
+              ].map(({ href, label, icon: Icon }) => (
+                <a
+                  key={href}
+                  href={href}
+                  target={href.startsWith("http") ? "_blank" : undefined}
+                  rel="noreferrer"
+                  aria-label={label}
+                  title={label}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#424245] shadow-[0_1px_2px_rgba(0,0,0,0.08)] transition-colors hover:!no-underline hover:bg-[#1d1d1f] hover:text-white"
                 >
-                  Masuk ke sistem
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-              </div>
-              <button
-                onClick={() => scrollTo("features")}
-                data-testid="button-cta-features"
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 border border-white/40 px-5 py-3.5 text-[14px] font-medium text-white/90 transition-colors hover:border-white/75 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#b5d6bb] xl:w-auto"
-              >
-                Lihat modul
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ─── Footer ───────────────────────────────────────────────────────────────────
-// Three columns stagger in with brief delay
-
-function LandingFooter() {
-  const year = new Date().getFullYear();
-  const reduced = useReducedMotion();
-
-  return (
-    <footer className="bg-white border-t border-slate-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-14">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
-
-          {/* Brand */}
-          <motion.div
-            {...fadeLeftView(0, reduced ?? false)}
-            className="md:col-span-5"
-          >
-            <div className="flex items-center mb-4">
-              <img
-                src={VIREON_WORDMARK}
-                alt="VIREON Library"
-                className="block w-[154px] h-auto object-contain"
-                style={{ filter: "none" }}
-                loading="eager"
-                fetchPriority="high"
-                decoding="sync"
-              />
-            </div>
-            <p className="mb-5 max-w-[300px] text-[14px] leading-relaxed text-slate-700">
-              Ruang kerja untuk katalog, anggota, peminjaman, pengembalian, dan laporan perpustakaan.
-            </p>
-          </motion.div>
-
-          {/* Nav */}
-          <motion.div {...fadeUpView(0.1, reduced ?? false)} className="md:col-span-3">
-            <h3 className="text-[11px] font-bold text-slate-900 uppercase tracking-[0.08em] mb-4">Navigasi</h3>
-            <ul className="space-y-3">
-              {[{ label: "Cara Kerja", id: "how" }, { label: "Fitur", id: "features" }, { label: "Tentang", id: "about" }].map(({ label, id }) => (
-                <li key={label}>
-                  <button onClick={() => scrollTo(id)} className="text-[13.5px] text-slate-700 hover:text-slate-900 transition-colors duration-150">{label}</button>
-                </li>
+                  <Icon className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+                </a>
               ))}
-              <li>
-                <Link href="/login" className="text-[13.5px] text-slate-700 hover:text-slate-900 transition-colors duration-150">Masuk</Link>
-              </li>
-            </ul>
-          </motion.div>
-
-          {/* Info + contact */}
-          <motion.div {...fadeRightView(0.18, reduced ?? false)} className="md:col-span-4">
-            <h3 className="text-[11px] font-bold text-slate-900 uppercase tracking-[0.08em] mb-4">Informasi</h3>
-            <ul className="space-y-3">
-              <li>
-                <p className="text-[13px] text-slate-600">Dikembangkan oleh</p>
-                <p className="text-[13.5px] font-semibold text-slate-700 mt-0.5">REYHAN IRZA</p>
-              </li>
-              <li><p className="text-[13.5px] text-slate-700">Dibuat untuk ruang baca yang terus tumbuh.</p></li>
-            </ul>
-
-            <div className="mt-7 pt-6 border-t border-slate-100">
-              <p className="text-[11px] font-bold text-slate-900 uppercase tracking-[0.08em] mb-2">Kerja sama &amp; feedback</p>
-              <p className="text-[13px] text-slate-700 leading-relaxed max-w-[250px] mb-3.5">
-                Punya ide, pertanyaan, atau ingin berkolaborasi? Hubungi kami.
-              </p>
-              <div className="flex items-center gap-2.5">
-                <a
-                  href="https://wa.me/6281385242876"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Hubungi melalui WhatsApp"
-                  title="WhatsApp"
-                  className="group inline-flex h-9 w-9 items-center justify-center rounded-sm border border-slate-200/80 bg-white text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-600 hover:shadow-[0_6px_16px_rgba(16,185,129,0.14)] focus-visible:outline-none"
-                >
-                  <MessageCircle className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                  <span className="sr-only">WhatsApp</span>
-                </a>
-                <a
-                  href="https://instagram.com/irzalvano_"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Kunjungi Instagram @irzalvano_"
-                  title="Instagram"
-                  className="group inline-flex h-9 w-9 items-center justify-center rounded-sm border border-slate-200/80 bg-white text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-fuchsia-200 hover:bg-fuchsia-50 hover:text-fuchsia-600 hover:shadow-[0_6px_16px_rgba(217,70,239,0.14)] focus-visible:outline-none"
-                >
-                  <Instagram className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                  <span className="sr-only">Instagram @irzalvano_</span>
-                </a>
-                <a
-                  href="mailto:irzanour@gmail.com"
-                  aria-label="Kirim email ke irzanour@gmail.com"
-                  title="Email"
-                  className="group inline-flex h-9 w-9 items-center justify-center rounded-sm border border-slate-200/80 bg-white text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-200 hover:bg-sky-50 hover:text-sky-600 hover:shadow-[0_6px_16px_rgba(14,165,233,0.14)] focus-visible:outline-none"
-                >
-                  <Mail className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                  <span className="sr-only">Email irzanour@gmail.com</span>
-                </a>
-                <a
-                  href="https://github.com/Reyhan-irza"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Kunjungi GitHub Reyhan Irza"
-                  title="GitHub"
-                  className="group inline-flex h-9 w-9 items-center justify-center rounded-sm border border-slate-200/80 bg-white text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 hover:shadow-[0_6px_16px_rgba(15,23,42,0.12)] focus-visible:outline-none"
-                >
-                  <Github className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-                  <span className="sr-only">GitHub Reyhan Irza</span>
-                </a>
-              </div>
             </div>
-          </motion.div>
+          </div>
         </div>
 
-        <div className="mt-12 pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-[12.5px] text-slate-600">&copy; {year} Vireon Library. Dibuat untuk ruang baca yang terus tumbuh.</p>
-          <p className="text-[12.5px] text-slate-600">Dirancang dan dikembangkan oleh <span className="font-mono tracking-[0.08em] font-semibold text-slate-800">REYHAN IRZA</span></p>
+        <div className="flex flex-col gap-2 border-t border-black/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p>Hak cipta &copy; {year} VIREON Library. Dibuat untuk ruang baca yang terus tumbuh.</p>
+          <p>
+            Dirancang dan dikembangkan oleh <span className="font-semibold text-[#1d1d1f]">Reyhan Irza</span>
+          </p>
         </div>
       </div>
     </footer>
   );
 }
 
-// ─── Page ─────────────────────────────────────────────────────────────────────
+// ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function LandingPage() {
-  const landingRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     const root = document.documentElement;
     const wasDark = root.classList.contains("dark");
@@ -1674,22 +1051,19 @@ export default function LandingPage() {
     };
   }, []);
 
-  useGsapLandingScroll(landingRef);
-
   return (
-    <div ref={landingRef} className="landing-shell relative min-h-screen overflow-x-hidden">
-      <LandingNav />
-      <ScrollUpDock />
+    <div className="vx min-h-screen overflow-x-clip">
+      <GlobalNav />
       <main>
-        <LandingHeroEditorial />
-        <MarqueeTicker />
-        <StatsSection />
-        <HowItWorksSection />
-        <FeaturesSection />
-        <AboutSection />
-        <CTASection />
+        <Hero />
+        <Statement />
+        <Numbers />
+        <Journey />
+        <Highlights />
+        {!isNativeApp && <AndroidSection />}
+        <FinalCTA />
       </main>
-      <LandingFooter />
+      <Footer />
     </div>
   );
 }

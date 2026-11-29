@@ -1,0 +1,451 @@
+
+/*
+ * VIREON public landing — product-page language.
+ * Large display type, generous whitespace, alternating light/dark chapters
+ * and one restrained accent. Everything is scoped under `.vx`.
+ */
+
+.vx {
+  --vx-bg: #ffffff;
+  --vx-bg-alt: #f5f5f7;
+  --vx-ink: #1d1d1f;
+  --vx-ink-2: #424245;
+  --vx-muted: #6e6e73;
+  --vx-rule: rgba(0, 0, 0, 0.1);
+  --vx-dark: #000000;
+  --vx-dark-2: #161617;
+  --vx-dark-ink: #f5f5f7;
+  --vx-dark-muted: #a1a1a6;
+  --vx-accent: #0a8a63;
+  --vx-accent-hover: #087553;
+  --vx-accent-bright: #3ddc97;
+  --vx-paper: #f7f3ea;
+
+  background: var(--vx-bg);
+  color: var(--vx-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.011em;
+}
+
+.vx {
+  position: relative;
+  z-index: 1;
+}
+
+.vx h1,
+.vx h2,
+.vx h3,
+.vx h4 {
+  font-family: inherit;
+  color: inherit;
+}
+
+body:has(.vx)::before {
+  display: none;
+}
+
+.vx ::selection {
+  background: rgba(10, 138, 99, 0.22);
+}
+
+/* ─── Type scale ─────────────────────────────────────────────────────────── */
+
+.vx-eyebrow {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--vx-accent);
+}
+
+.vx-display {
+  font-size: clamp(3rem, 8.4vw, 6rem);
+  line-height: 1.02;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.vx-headline {
+  font-size: clamp(2.25rem, 5.6vw, 4rem);
+  line-height: 1.06;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.vx-title {
+  font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.vx-lead {
+  font-size: clamp(1.1875rem, 1.9vw, 1.5rem);
+  line-height: 1.42;
+  font-weight: 500;
+  letter-spacing: -0.018em;
+  color: var(--vx-muted);
+}
+
+.vx-body {
+  font-size: 1.0625rem;
+  line-height: 1.53;
+  color: var(--vx-muted);
+}
+
+.vx-gradient-text {
+  background: linear-gradient(100deg, #0a8a63 0%, #19b37f 45%, #6fcf97 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.vx-dark .vx-gradient-text {
+  background: linear-gradient(100deg, #3ddc97 0%, #a7f3d0 55%, #f5f5f7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* ─── Buttons ────────────────────────────────────────────────────────────── */
+
+.vx-btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: 980px;
+  padding: 0.7rem 1.4rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+
+.vx-btn:active {
+  transform: scale(0.98);
+}
+
+.vx-btn:focus-visible,
+.vx-link:focus-visible,
+.vx-nav a:focus-visible,
+.vx-nav button:focus-visible {
+  outline: 2px solid var(--vx-accent);
+  outline-offset: 3px;
+}
+
+.vx-btn-primary {
+  background: var(--vx-accent);
+  color: #fff;
+}
+
+.vx-btn-primary:hover {
+  background: var(--vx-accent-hover);
+}
+
+.vx-btn-secondary {
+  color: var(--vx-accent);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.vx-btn-secondary:hover {
+  background: var(--vx-accent);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px var(--vx-accent);
+}
+
+.vx-dark .vx-btn-secondary {
+  color: var(--vx-accent-bright);
+}
+
+.vx-dark .vx-btn-secondary:hover {
+  background: var(--vx-accent-bright);
+  color: #000;
+  box-shadow: none;
+}
+
+.vx-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  color: var(--vx-accent);
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.vx-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.vx-dark .vx-link {
+  color: var(--vx-accent-bright);
+}
+
+/* ─── Global nav ─────────────────────────────────────────────────────────── */
+
+.vx-nav {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.vx-nav[data-scrolled="true"] {
+  border-bottom-color: var(--vx-rule);
+}
+
+.vx-nav[data-menu="true"] {
+  background: rgba(7, 31, 29, 0.96);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.vx-nav-link {
+  font-size: 0.8125rem;
+  color: rgba(0, 0, 0, 0.8);
+  transition: color 0.2s ease;
+  padding: 0.5rem 0.25rem;
+}
+
+.vx-nav-link:hover {
+  color: #000;
+}
+
+.vx-nav-brand,
+.vx-nav-toggle {
+  color: var(--vx-ink);
+}
+
+.vx-nav-cta {
+  background: var(--vx-ink);
+  color: #fff;
+}
+
+.vx-nav-cta:hover {
+  background: #000;
+}
+
+.vx-nav[data-theme="dark"] {
+  background: rgba(22, 22, 23, 0.8);
+}
+
+.vx-nav[data-theme="dark"][data-scrolled="true"] {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.vx-nav[data-theme="dark"] .vx-nav-link {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.vx-nav[data-theme="dark"] .vx-nav-link:hover {
+  color: #fff;
+}
+
+.vx-nav[data-theme="dark"] .vx-nav-brand,
+.vx-nav[data-theme="dark"] .vx-nav-toggle,
+.vx-nav[data-menu="true"] .vx-nav-brand,
+.vx-nav[data-menu="true"] .vx-nav-toggle {
+  color: #fff;
+}
+
+.vx-nav[data-theme="dark"] .vx-nav-cta {
+  background: #f5f5f7;
+  color: #1d1d1f;
+}
+
+.vx-subnav {
+  background: rgba(251, 251, 253, 0.8);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--vx-rule);
+}
+
+/* ─── Surfaces ───────────────────────────────────────────────────────────── */
+
+.vx-dark {
+  background: var(--vx-dark);
+  color: var(--vx-dark-ink);
+}
+
+.vx-dark .vx-lead,
+.vx-dark .vx-body {
+  color: var(--vx-dark-muted);
+}
+
+.vx-dark .vx-eyebrow {
+  color: var(--vx-accent-bright);
+}
+
+.vx-alt {
+  background: var(--vx-bg-alt);
+}
+
+.vx-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #fff;
+}
+
+.vx-alt .vx-tile {
+  background: #fff;
+}
+
+.vx-tile-dark {
+  background: var(--vx-dark-2) !important;
+  color: var(--vx-dark-ink);
+}
+
+.vx-tile-dark .vx-eyebrow,
+.vx-tile-dark .vx-link {
+  color: var(--vx-accent-bright);
+}
+
+.vx-tile-dark .vx-body {
+  color: var(--vx-dark-muted);
+}
+
+.vx-tile-paper {
+  background: var(--vx-paper) !important;
+}
+
+/* ─── Device frames ─────────────────────────────────────────────────────── */
+
+.vx-laptop-screen {
+  border-radius: 18px 18px 6px 6px;
+  padding: 10px;
+  background: linear-gradient(180deg, #2b2b2e, #111113);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+    0 50px 100px -40px rgba(0, 0, 0, 0.45),
+    0 30px 60px -30px rgba(0, 0, 0, 0.35);
+}
+
+.vx-laptop-base {
+  height: 14px;
+  margin: 0 -5%;
+  border-radius: 0 0 22px 22px;
+  background: linear-gradient(180deg, #d6d6db 0%, #a9a9b0 55%, #8b8b92 100%);
+  box-shadow: 0 18px 30px -18px rgba(0, 0, 0, 0.5);
+}
+
+.vx-laptop-base::before {
+  content: "";
+  display: block;
+  width: 16%;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: 0 0 8px 8px;
+  background: #8e8e95;
+}
+
+.vx-phone {
+  position: relative;
+  border-radius: 46px;
+  padding: 11px;
+  background: linear-gradient(145deg, #3a3a3d, #1a1a1c 40%, #2c2c2f);
+  box-shadow:
+    0 0 0 1.5px #49494d inset,
+    0 40px 80px -30px rgba(0, 0, 0, 0.55);
+}
+
+.vx-phone-screen {
+  position: relative;
+  overflow: hidden;
+  border-radius: 36px;
+  background: #fff;
+  aspect-ratio: 9 / 19.5;
+}
+
+.vx-phone-notch {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 5;
+  width: 30%;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #000;
+}
+
+/* ─── Generated cover art ──────────────────────────────────────────────── */
+
+.vx-cover {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px 8px 8px 4px;
+  box-shadow:
+    inset 3px 0 0 rgba(255, 255, 255, 0.18),
+    inset 7px 0 8px -6px rgba(0, 0, 0, 0.35),
+    0 12px 24px -10px rgba(0, 0, 0, 0.35);
+}
+
+.vx-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ─── Shelf marquee ─────────────────────────────────────────────────────── */
+
+.vx-shelf {
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.vx-shelf-track {
+  display: flex;
+  width: max-content;
+  gap: 18px;
+  animation: vx-shelf 60s linear infinite;
+}
+
+.vx-shelf:hover .vx-shelf-track {
+  animation-play-state: paused;
+}
+
+@keyframes vx-shelf {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ─── Misc ──────────────────────────────────────────────────────────────── */
+
+.vx-hairline {
+  border-color: var(--vx-rule);
+}
+
+.vx-glow {
+  background: radial-gradient(50% 50% at 50% 50%, rgba(61, 220, 151, 0.28) 0%, rgba(61, 220, 151, 0) 100%);
+  filter: blur(10px);
+}
+
+.vx-footer {
+  background: var(--vx-bg-alt);
+  color: var(--vx-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.vx-footer a:hover,
+.vx-footer button:hover {
+  color: var(--vx-ink);
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vx-shelf-track {
+    animation: none;
+  }
+
+  .vx *,
+  .vx *::before,
+  .vx *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -61,3 +61,4 @@ screenshots/
 /dist
 /.vite
 *.tsbuildinfo
+/vireon-library-*.apk
