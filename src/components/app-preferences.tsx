@@ -73,14 +73,14 @@ export function AppPreferences() {
             ))}
           </div>
         </Row>
-        <Row icon={Volume2} tint="bg-[#ff2d55]" title="Efek suara" detail="Bunyi pelan saat berhasil, gagal, dan berpindah tab">
+        <Row icon={Volume2} tint="bg-[#ff2d55]" title="Efek suara" detail="Bunyi pelan hanya saat aksi berhasil atau gagal. Mati secara default.">
           <Switch
             label="Efek suara"
             checked={sound}
             onChange={(value) => {
               feedbackPrefs.sound = value;
               setSound(value);
-              if (value) feedback("select");
+              if (value) feedback("success");
             }}
           />
         </Row>

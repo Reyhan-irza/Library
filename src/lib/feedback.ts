@@ -1,9 +1,11 @@
 import { Capacitor } from "@capacitor/core";
 
 /**
- * Quiet UI feedback: tiny synthesized sounds plus native haptics on Android.
- * Sounds are generated with Web Audio (no audio files), kept short and soft,
- * and both channels can be turned off from the profile page.
+ * Quiet UI feedback.
+ * - Haptics (Android app only) for taps, selection, success and error.
+ * - Sound is opt-in (off by default) and only marks outcomes: success and
+ *   error. Navigation never makes a sound.
+ * Both are controlled from the profile page.
  */
 
 export type FeedbackKind = "tap" | "select" | "success" | "error";
@@ -31,7 +33,7 @@ function writeFlag(key: string, value: boolean) {
 
 export const feedbackPrefs = {
   get sound() {
-    return readFlag(SOUND_KEY, true);
+    return readFlag(SOUND_KEY, false);
   },
   set sound(value: boolean) {
     writeFlag(SOUND_KEY, value);
@@ -72,10 +74,8 @@ function tone(freq: number, start: number, length: number, gain: number, type: O
   osc.stop(t + length + 0.02);
 }
 
-const SOUNDS: Record<FeedbackKind, () => void> = {
-  // A barely-there tick, like the iOS keyboard click.
-  tap: () => tone(1900, 0, 0.035, 0.35, "triangle"),
-  select: () => tone(1320, 0, 0.06, 0.45),
+// Only outcomes get a sound; taps and navigation are haptic-only.
+const SOUNDS: Partial<Record<FeedbackKind, () => void>> = {
   // Two rising notes (a perfect fifth).
   success: () => {
     tone(880, 0, 0.16, 0.6);
@@ -105,7 +105,7 @@ export function feedback(kind: FeedbackKind) {
   if (typeof window === "undefined") return;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   try {
-    if (feedbackPrefs.sound && !reduced) SOUNDS[kind]();
+    if (feedbackPrefs.sound && !reduced) SOUNDS[kind]?.();
   } catch {
     // Audio is decorative; never let it break an interaction.
   }
