@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
+import { ActivityIndicator } from "@/components/launch-screen";
 import VIREON_LOGO from "@/assets/logo";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence, useDragControls, useReducedMotion, type PanInfo } from "framer-motion";
@@ -896,15 +897,24 @@ export default function Layout({ children }: LayoutProps) {
             key={location}
             initial={reduced ? { opacity: 0 } : { opacity: 0, x: 28 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, x: -16 }}
+            exit={reduced ? { opacity: 0, transition: { duration: 0.08 } } : { opacity: 0, x: -12, transition: { duration: 0.1 } }}
             transition={
               reduced
-                ? { duration: 0.15 }
-                : { x: { type: "spring", stiffness: 420, damping: 40 }, opacity: { duration: 0.18 } }
+                ? { duration: 0.12 }
+                : { x: { type: "spring", stiffness: 520, damping: 44 }, opacity: { duration: 0.14 } }
             }
             className="min-w-0 flex-1 p-4 pb-28 md:px-8 md:py-7"
           >
-            {children}
+            {/* Pages load as separate chunks; keep the shell on screen meanwhile. */}
+            <Suspense
+              fallback={
+                <div className="grid min-h-[50vh] place-items-center" role="status" aria-label="Memuat halaman">
+                  <ActivityIndicator />
+                </div>
+              }
+            >
+              {children}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>

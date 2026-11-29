@@ -506,3 +506,17 @@ select {
   letter-spacing: -0.005em;
   text-transform: none;
 }
+
+/* Phones: a lighter blur keeps scrolling smooth on mobile GPUs while still
+   reading as glass. */
+@media (pointer: coarse) {
+  .liquid-glass {
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+  }
+
+  [data-sonner-toast].liquid-glass {
+    -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+    backdrop-filter: blur(14px) saturate(160%) !important;
+  }
+}
