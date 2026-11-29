@@ -73,7 +73,7 @@ export function AppPreferences() {
             ))}
           </div>
         </Row>
-        <Row icon={Volume2} tint="bg-[#ff2d55]" title="Efek suara" detail="Bunyi pelan hanya saat aksi berhasil atau gagal. Mati secara default.">
+        <Row icon={Volume2} tint="bg-[#ff2d55]" title="Efek suara" detail="Denting lembut saat aksi berhasil atau gagal. Navigasi tetap senyap.">
           <Switch
             label="Efek suara"
             checked={sound}

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Toaster, toast } from "sonner";
 import { useTheme } from "@/components/theme-provider";
-import { feedback } from "@/lib/feedback";
+import { feedback, preloadSounds } from "@/lib/feedback";
 
 let wired = false;
 
@@ -12,6 +12,7 @@ let wired = false;
 function wireToastFeedback() {
   if (wired) return;
   wired = true;
+  preloadSounds();
   const success = toast.success;
   const error = toast.error;
   toast.success = ((...args: Parameters<typeof success>) => {
