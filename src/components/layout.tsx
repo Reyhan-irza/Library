@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import VIREON_LOGO from "@/assets/logo";
 import { Link, useLocation } from "wouter";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useDragControls, useReducedMotion, type PanInfo } from "framer-motion";
+import { feedback } from "@/lib/feedback";
 import {
   LayoutDashboard, BookOpen, ArrowLeftRight, Users, FolderOpen,
   Archive, UserCog, Heart, User, BarChart3, LogOut, Moon, Sun,
@@ -85,30 +86,27 @@ function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; on
   return (
     <Link href={item.to} onClick={onClick}>
       <motion.div
-        whileHover={{ x: active ? 0 : 2 }}
-        whileTap={{ scale: 0.99 }}
+        whileTap={{ scale: 0.97 }}
         className={cn(
-          "flex items-center gap-3 px-3.5 py-2.5 rounded-md cursor-pointer relative group transition-all duration-150",
+          "flex items-center gap-3 px-3 py-2 rounded-xl cursor-pointer relative group transition-colors duration-150",
           active
-            ? "bg-sidebar-accent/80 text-sidebar-foreground"
-            : "text-sidebar-foreground/65 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+            ? "text-primary"
+            : "text-sidebar-foreground/75 hover:bg-sidebar-foreground/[0.05] hover:text-sidebar-foreground",
         )}
       >
         {active && (
           <motion.div
             layoutId="sidebar-pill"
-            className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 bg-primary"
-            transition={{ type: "spring", stiffness: 380, damping: 35 }}
+            className="absolute inset-0 rounded-xl bg-primary/[0.12]"
+            transition={{ type: "spring", stiffness: 420, damping: 36 }}
           />
         )}
-        <Icon size={16} className={cn("flex-shrink-0 relative z-10", active ? "text-primary" : "text-sidebar-foreground/55")} />
-        <span className="text-[13px] font-medium relative z-10 leading-none tracking-[-0.01em]">{item.label}</span>
+        <Icon size={17} strokeWidth={active ? 2.2 : 1.8} className={cn("flex-shrink-0 relative z-10", active ? "text-primary" : "text-sidebar-foreground/55")} />
+        <span className={cn("text-[14px] relative z-10 leading-none tracking-[-0.01em]", active ? "font-semibold" : "font-medium")}>{item.label}</span>
         {item.badge ? (
-          <span className="ml-auto text-[10px] font-bold bg-rose-600 text-white rounded-sm min-w-[18px] h-[18px] flex items-center justify-center px-1 relative z-10">
+          <span className="ml-auto text-[10px] font-bold bg-[#ff3b30] text-white rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1 relative z-10">
             {item.badge}
           </span>
-        ) : active ? (
-          <ChevronRight size={12} className="ml-auto text-primary/70 relative z-10" />
         ) : null}
       </motion.div>
     </Link>
@@ -128,16 +126,16 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   }
 
   return (
-    <div className="glass-sidebar h-full flex flex-col">
+    <div className="h-full flex flex-col">
       {/* Brand header */}
-      <div className="px-5 py-6 border-b border-sidebar-border flex items-center justify-between">
+      <div className="px-5 pt-5 pb-4 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 flex-shrink-0 rounded-md bg-sidebar-accent p-1.5 ring-1 ring-sidebar-border/60">
+          <div className="ios-app-icon !w-10 !h-10 flex-shrink-0 p-1.5">
             <img src={VIREON_LOGO} alt="Vireon" className="w-full h-full object-contain" loading="eager" fetchPriority="high" decoding="sync" />
           </div>
           <div className="leading-tight">
-            <p className="text-[12px] font-bold text-sidebar-foreground font-heading tracking-wide">VIREON</p>
-            <p className="text-[9px] text-sidebar-foreground/45 tracking-[0.12em] uppercase">Library System</p>
+            <p className="text-[15px] font-semibold text-sidebar-foreground tracking-[-0.01em]">VIREON</p>
+            <p className="text-[12px] text-sidebar-foreground/50">Library</p>
           </div>
         </div>
         {onClose && (
@@ -148,7 +146,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       <div className="px-3 pt-4">
-        <div className="border-l-2 border-primary/50 bg-sidebar-accent/45 px-3.5 py-3">
+        <div className="rounded-2xl bg-sidebar-foreground/[0.04] px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/45">Ruang admin</span>
             <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em] text-primary">
@@ -166,7 +164,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         {navSections.map((section, si) => (
           <div key={si} className={si > 0 ? "pt-2" : ""}>
             {section.title && (
-              <p className="px-3.5 pb-2 text-[9px] font-bold tracking-[0.18em] uppercase text-sidebar-foreground/35 select-none">
+              <p className="px-3 pb-1.5 pt-1 text-[12px] font-semibold text-sidebar-foreground/45 select-none">
                 {section.title}
               </p>
             )}
@@ -183,9 +181,9 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
       </nav>
 
       {/* Bottom — workspace / logout */}
-      <div className="border-t border-sidebar-border p-3">
-        <div className="flex items-center gap-2.5 px-3 py-3 bg-sidebar-accent/50">
-          <div className="w-8 h-8 rounded-md bg-primary/10 flex items-center justify-center flex-shrink-0">
+      <div className="p-3">
+        <div className="flex items-center gap-2.5 rounded-2xl px-3 py-3 bg-sidebar-foreground/[0.04]">
+          <div className="w-8 h-8 rounded-full bg-primary/12 flex items-center justify-center flex-shrink-0">
             <Library size={13} className="text-primary" />
           </div>
           <div className="flex-1 min-w-0">
@@ -292,7 +290,7 @@ function Header() {
 
   return (
     <>
-    <header className="h-16 min-w-0 sticky top-0 z-20 bg-background/95 border-b border-border flex items-center gap-3 px-5 md:px-7">
+    <header className="liquid-glass h-14 min-w-0 sticky top-0 z-20 flex items-center gap-3 px-4 md:top-3 md:mx-3 md:mt-3 md:rounded-[22px] md:px-5">
       {/* Mobile logo */}
       <div className="flex shrink-0 items-center gap-2 md:hidden">
         <div className="w-8 h-8 flex-shrink-0">
@@ -679,6 +677,7 @@ function Header() {
 
 const mobilePrimaryRoutes = ["/dashboard", "/books", "/borrowings", "/members"];
 
+/** Floating liquid-glass tab bar, iOS 26 style. */
 function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
   const [location] = useLocation();
   const navSections = useNavSections();
@@ -689,14 +688,12 @@ function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 md:hidden"
+      style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
       aria-label="Navigasi utama"
       data-testid="nav-mobile-bottom"
     >
-      <div
-        className="mx-auto flex max-w-lg items-stretch justify-around gap-1 px-2 pt-2"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-      >
+      <div className="liquid-glass pointer-events-auto mx-auto flex h-[62px] max-w-md items-center gap-1 rounded-full px-1.5">
         {primaryItems.map(item => {
           const Icon = item.icon;
           const active = location === item.to || location.startsWith(item.to + "/");
@@ -704,17 +701,26 @@ function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
             <Link
               key={item.to}
               href={item.to}
+              onClick={() => !active && feedback("select")}
               className={cn(
-                 "relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-[10px] font-semibold transition-colors",
-                active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                "relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10px] font-semibold transition-colors",
+                active ? "text-primary" : "text-foreground/70",
               )}
               aria-current={active ? "page" : undefined}
               data-testid={`link-mobile-${item.to.slice(1)}`}
             >
-              <Icon size={17} aria-hidden="true" />
-              <span className="max-w-full truncate">{item.label}</span>
+              {active && (
+                <motion.span
+                  layoutId="tab-pill"
+                  className="absolute inset-0 rounded-full bg-foreground/[0.07]"
+                  transition={{ type: "spring", stiffness: 500, damping: 38 }}
+                  aria-hidden="true"
+                />
+              )}
+              <Icon size={20} strokeWidth={active ? 2.2 : 1.8} className="relative" aria-hidden="true" />
+              <span className="relative max-w-full truncate">{item.label}</span>
               {item.badge ? (
-                <span className="absolute right-1/2 top-0 min-w-4 -translate-y-1/3 translate-x-[150%] rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-4 text-white">
+                <span className="absolute right-1/2 top-1 min-w-4 translate-x-[150%] rounded-full bg-[#ff3b30] px-1 text-[9px] font-bold leading-4 text-white">
                   {item.badge}
                 </span>
               ) : null}
@@ -723,12 +729,15 @@ function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
         })}
         <button
           type="button"
-          onClick={onMenuClick}
-          className="relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          onClick={() => {
+            feedback("tap");
+            onMenuClick();
+          }}
+          className="relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10px] font-semibold text-foreground/70"
           aria-label="Buka menu lainnya"
           data-testid="button-mobile-menu"
         >
-          <MoreHorizontal size={17} aria-hidden="true" />
+          <MoreHorizontal size={20} aria-hidden="true" />
           <span>Menu</span>
         </button>
       </div>
@@ -736,16 +745,23 @@ function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
   );
 }
 
+/** Glass bottom sheet with a grabber; drag down (or tap outside) to close. */
 function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [location] = useLocation();
   const navSections = useNavSections();
   const logout = useLogout();
   const user = getUser();
+  const reduced = useReducedMotion();
+  const dragControls = useDragControls();
 
   function handleLogout() {
     logout.mutate(undefined, {
       onSuccess: () => { window.location.href = "/"; },
     });
+  }
+
+  function handleDragEnd(_: unknown, info: PanInfo) {
+    if (info.offset.y > 110 || info.velocity.y > 600) onClose();
   }
 
   return (
@@ -756,7 +772,7 @@ function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () => void
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-             className="fixed inset-0 z-40 bg-slate-950/35 md:hidden"
+            className="fixed inset-0 z-40 bg-black/25 md:hidden"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -764,76 +780,88 @@ function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () => void
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 360, damping: 34 }}
-             className="fixed inset-x-0 bottom-0 z-50 max-h-[82vh] overflow-y-auto rounded-t-xl border-t border-border bg-card shadow-[0_-18px_40px_-28px_rgba(15,23,42,0.55)] md:hidden"
+            transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 38 }}
+            drag={reduced ? false : "y"}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.04, bottom: 0.7 }}
+            onDragEnd={handleDragEnd}
+            className="liquid-glass liquid-glass-strong fixed inset-x-2 bottom-2 z-50 max-h-[82vh] overflow-y-auto overscroll-contain rounded-[32px] md:hidden"
+            style={{ marginBottom: "env(safe-area-inset-bottom)" }}
             role="dialog"
             aria-modal="true"
             aria-label="Menu navigasi"
             data-testid="sheet-mobile-menu"
           >
-            <div className="mx-auto w-full max-w-lg px-5 pb-6 pt-4">
-              <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-muted-foreground/20" aria-hidden="true" />
-              <div className="mb-5 flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Vireon workspace</p>
-                  <h2 className="mt-1 text-lg font-bold text-foreground">Menu lainnya</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">Akses pengaturan dan halaman pendukung.</p>
-                </div>
+            <div className="mx-auto w-full max-w-lg px-5 pb-6">
+              {/* Drag handle area: pull down here to dismiss. */}
+              <div className="touch-none cursor-grab pt-2.5 active:cursor-grabbing" onPointerDown={(e) => dragControls.start(e)}>
+              <div className="mx-auto mb-4 h-[5px] w-9 rounded-full bg-foreground/20" aria-hidden="true" />
+              <div className="mb-5 flex items-center justify-between gap-4">
+                <h2 className="text-[20px] font-bold tracking-[-0.02em] text-foreground">Menu</h2>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground/[0.07] text-foreground/60"
                   aria-label="Tutup menu"
                   data-testid="button-close-mobile-menu"
                 >
-                  <X size={18} />
+                  <X size={16} strokeWidth={2.4} />
                 </button>
               </div>
+              </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                {navSections.flatMap(section => section.items).map(item => {
+              <div className="overflow-hidden rounded-[18px] bg-card/80">
+                {navSections.flatMap(section => section.items).map((item, i) => {
                   const Icon = item.icon;
                   const active = location === item.to || location.startsWith(item.to + "/");
                   return (
                     <Link
                       key={item.to}
                       href={item.to}
-                      onClick={onClose}
+                      onClick={() => {
+                        feedback("select");
+                        onClose();
+                      }}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-2xl border px-3 py-3 text-xs font-semibold transition-all",
-                        active
-                          ? "border-primary/25 bg-primary/10 text-primary"
-                          : "border-border/70 bg-background/60 text-foreground/75 hover:border-primary/25 hover:bg-primary/5 hover:text-foreground",
+                        "flex items-center gap-3 px-4 py-3 text-[15px] transition-colors active:bg-foreground/[0.06]",
+                        i > 0 && "border-t border-border/60",
+                        active ? "font-semibold text-primary" : "text-foreground",
                       )}
                       aria-current={active ? "page" : undefined}
                       data-testid={`link-mobile-menu-${item.to.slice(1)}`}
                     >
-                      <Icon size={16} className={active ? "text-primary" : "text-muted-foreground"} aria-hidden="true" />
+                      <span className={cn("flex h-7 w-7 items-center justify-center rounded-[8px]", active ? "bg-primary text-white" : "bg-foreground/[0.07] text-foreground/70")}>
+                        <Icon size={15} aria-hidden="true" />
+                      </span>
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
                       {item.badge ? (
-                        <span className="rounded-full bg-rose-500 px-1.5 text-[9px] leading-4 text-white">{item.badge}</span>
-                      ) : null}
+                        <span className="rounded-full bg-[#ff3b30] px-1.5 text-[11px] leading-5 text-white">{item.badge}</span>
+                      ) : (
+                        <ChevronRight size={16} className="text-foreground/25" aria-hidden="true" />
+                      )}
                     </Link>
                   );
                 })}
               </div>
 
-              <div className="mt-5 flex items-center gap-3 rounded-2xl border border-border/70 bg-muted/40 p-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
-                  <User size={15} className="text-primary" aria-hidden="true" />
+              <div className="mt-4 flex items-center gap-3 rounded-[18px] bg-card/80 p-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/12">
+                  <User size={17} className="text-primary" aria-hidden="true" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-bold text-foreground">{user?.name ?? "Admin"}</p>
-                  <p className="mt-0.5 truncate text-[10px] capitalize text-muted-foreground">{user?.role ?? "Administrator"}</p>
+                  <p className="truncate text-[15px] font-semibold text-foreground">{user?.name ?? "Admin"}</p>
+                  <p className="truncate text-[13px] capitalize text-muted-foreground">{user?.role ?? "Administrator"}</p>
                 </div>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                  className="rounded-full px-3 py-2 text-[15px] font-medium text-[#ff3b30] active:bg-[#ff3b30]/10"
                   aria-label="Keluar dari akun"
                   data-testid="button-logout-mobile-menu"
                 >
-                  <LogOut size={15} />
+                  Keluar
                 </button>
               </div>
             </div>
@@ -847,28 +875,34 @@ function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () => void
 export default function Layout({ children }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [location] = useLocation();
+  const reduced = useReducedMotion();
 
   useEffect(() => { setMobileMenuOpen(false); }, [location]);
 
   return (
     <div className="vireon-workspace min-h-screen bg-background flex">
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex flex-col w-64 fixed left-0 top-0 bottom-0 z-30">
+      {/* Desktop sidebar: floating glass panel */}
+      <aside className="liquid-glass hidden md:flex flex-col w-60 fixed left-3 top-3 bottom-3 z-30 overflow-hidden rounded-[26px]">
         <Sidebar />
       </aside>
 
       {/* Main area */}
-      <main className="min-w-0 flex-1 md:ml-64 min-h-screen flex flex-col">
+      <main className="min-w-0 flex-1 md:ml-[16.25rem] min-h-screen flex flex-col">
         <Header />
 
+        {/* iOS-style push: the new page slides in, the old one eases away. */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={location}
-            initial={false}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -5 }}
-            transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
-             className="min-w-0 flex-1 p-4 pb-24 md:px-8 md:py-7"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, x: 28 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, x: -16 }}
+            transition={
+              reduced
+                ? { duration: 0.15 }
+                : { x: { type: "spring", stiffness: 420, damping: 40 }, opacity: { duration: 0.18 } }
+            }
+            className="min-w-0 flex-1 p-4 pb-28 md:px-8 md:py-7"
           >
             {children}
           </motion.div>

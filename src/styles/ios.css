@@ -1,0 +1,508 @@
+/*
+ * VIREON app — iOS layer.
+ * Loaded after index.css so it wins over the older editorial overrides
+ * (cream paper, grain, serif titles). Public landing/download pages are
+ * scoped under `.vx` and keep their own styles.
+ */
+
+/* ─── Tokens ─────────────────────────────────────────────────────────────── */
+
+:root {
+  --background: 240 24% 96%;          /* systemGroupedBackground #f2f2f7 */
+  --foreground: 240 3% 12%;           /* label #1d1d1f */
+  --border: 240 6% 88%;
+  --input: 240 6% 88%;
+  --ring: 162 87% 29%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 240 3% 12%;
+  --card-border: 240 6% 90%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 3% 12%;
+  --popover-border: 240 6% 90%;
+
+  --primary: 162 87% 29%;             /* VIREON green #0a8a63 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 211 100% 50%;          /* systemBlue */
+  --secondary-foreground: 0 0% 100%;
+
+  --muted: 240 11% 94%;               /* tertiary fill */
+  --muted-foreground: 240 2% 45%;     /* secondaryLabel #6e6e73 */
+  --accent: 240 11% 94%;
+  --accent-foreground: 240 3% 12%;
+
+  --destructive: 3 100% 59%;          /* systemRed */
+  --destructive-foreground: 0 0% 100%;
+
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 240 3% 12%;
+  --sidebar-border: 240 6% 90%;
+  --sidebar-primary: 162 87% 29%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 240 11% 94%;
+  --sidebar-accent-foreground: 240 3% 12%;
+  --sidebar-ring: 162 87% 29%;
+
+  --radius: 0.875rem;
+
+  /* Legacy editorial tokens, remapped so older components follow along. */
+  --vireon-ink-strong: hsl(var(--foreground));
+  --vireon-ink: hsl(var(--foreground));
+  --vireon-muted: hsl(var(--muted-foreground));
+  --vireon-paper: hsl(var(--background));
+  --vireon-paper-raised: hsl(var(--card));
+  --vireon-mist: hsl(var(--muted));
+  --vireon-deep: hsl(var(--foreground));
+  --vireon-green: hsl(var(--primary));
+  --vireon-green-dark: hsl(var(--primary));
+  --vireon-accent: hsl(var(--primary) / 0.15);
+  --vireon-rule: hsl(var(--border));
+  --vireon-radius-sm: 0.625rem;
+  --vireon-radius-md: 1rem;
+  --vireon-shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px -16px rgb(0 0 0 / 0.14);
+  --vireon-shadow-focus: 0 0 0 4px hsl(var(--primary) / 0.22);
+  --shadow-float: 0 18px 40px -18px rgb(0 0 0 / 0.22);
+
+  /* Liquid glass */
+  --glass-bg: rgb(255 255 255 / 0.62);
+  --glass-bg-strong: rgb(255 255 255 / 0.8);
+  --glass-edge: rgb(255 255 255 / 0.75);
+  --glass-rim: rgb(0 0 0 / 0.06);
+  --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.04), 0 12px 32px -10px rgb(0 0 0 / 0.18);
+
+  --ios-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+  --ios-spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.dark {
+  --background: 0 0% 0%;
+  --foreground: 0 0% 98%;
+  --border: 240 3% 20%;
+  --input: 240 3% 22%;
+  --ring: 157 70% 45%;
+
+  --card: 240 3% 11%;                 /* secondarySystemGroupedBackground #1c1c1e */
+  --card-foreground: 0 0% 98%;
+  --card-border: 240 3% 18%;
+
+  --popover: 240 3% 13%;
+  --popover-foreground: 0 0% 98%;
+  --popover-border: 240 3% 20%;
+
+  --primary: 157 70% 40%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 210 100% 52%;
+  --secondary-foreground: 0 0% 100%;
+
+  --muted: 240 3% 17%;
+  --muted-foreground: 240 4% 64%;
+  --accent: 240 3% 17%;
+  --accent-foreground: 0 0% 98%;
+
+  --destructive: 3 100% 61%;
+  --destructive-foreground: 0 0% 100%;
+
+  --sidebar: 240 3% 11%;
+  --sidebar-foreground: 0 0% 98%;
+  --sidebar-border: 240 3% 18%;
+  --sidebar-primary: 157 70% 45%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 240 3% 17%;
+  --sidebar-accent-foreground: 0 0% 98%;
+  --sidebar-ring: 157 70% 45%;
+
+  --paper: hsl(var(--background));
+  --paper-raised: hsl(var(--card));
+  --paper-deep: hsl(var(--muted));
+  --ink: hsl(var(--foreground));
+  --ink-soft: hsl(var(--muted-foreground));
+  --rule: hsl(var(--border));
+
+  --vireon-shadow-panel: 0 0 0 1px rgb(255 255 255 / 0.04), 0 12px 30px -16px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 18px 40px -18px rgb(0 0 0 / 0.7);
+
+  --glass-bg: rgb(30 30 32 / 0.58);
+  --glass-bg-strong: rgb(30 30 32 / 0.78);
+  --glass-edge: rgb(255 255 255 / 0.14);
+  --glass-rim: rgb(255 255 255 / 0.06);
+  --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.65);
+}
+
+/* ─── Base ───────────────────────────────────────────────────────────────── */
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--ios-font);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  letter-spacing: -0.011em;
+}
+
+body::before {
+  display: none;
+}
+
+h1, h2, h3, h4, h5, h6,
+.font-heading {
+  font-family: var(--ios-font);
+  color: inherit;
+  letter-spacing: -0.022em;
+}
+
+.bg-white {
+  background-color: hsl(var(--card)) !important;
+}
+
+/* iOS "Large Title" replaces the serif editorial heading. */
+.vireon-page-title {
+  font-family: var(--ios-font);
+  font-size: clamp(1.75rem, 3vw, 2.125rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: hsl(var(--foreground));
+}
+
+.vireon-page-kicker {
+  font-family: var(--ios-font);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-transform: none;
+  color: hsl(var(--primary));
+}
+
+.font-editorial {
+  font-family: var(--ios-font);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+/* ─── Workspace surfaces ─────────────────────────────────────────────────── */
+
+.vireon-workspace,
+.vireon-public-catalog {
+  background: hsl(var(--background)) !important;
+  color: hsl(var(--foreground));
+  color-scheme: inherit;
+}
+
+.dark .vireon-workspace,
+.dark .vireon-public-catalog {
+  color-scheme: dark;
+}
+
+.vireon-workspace > main {
+  background: transparent;
+}
+
+.vireon-workspace .glass,
+.vireon-workspace .shadow-card,
+.vireon-public-catalog article,
+.glass,
+.shadow-card {
+  background: hsl(var(--card));
+  border-color: hsl(var(--card-border));
+  border-radius: 1.125rem;
+  box-shadow: var(--vireon-shadow-panel);
+}
+
+.vireon-workspace .rounded-2xl,
+.vireon-workspace .rounded-3xl,
+[class*="rounded-3xl"].glass,
+[class*="rounded-2xl"].glass,
+[class*="rounded-3xl"].shadow-card:not(.glass) {
+  border-radius: 1.125rem;
+}
+
+.vireon-workspace .font-mono {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+}
+
+input,
+textarea,
+select {
+  border-radius: 0.75rem !important;
+}
+
+.vireon-workspace input,
+.vireon-workspace textarea,
+.vireon-workspace select {
+  background-color: hsl(var(--card));
+}
+
+.vireon-workspace input:focus-visible,
+.vireon-workspace textarea:focus-visible,
+.vireon-workspace select:focus-visible,
+.vireon-workspace button:focus-visible,
+.vireon-workspace a:focus-visible {
+  outline: none;
+  box-shadow: var(--vireon-shadow-focus);
+}
+
+.vireon-workspace [role="tab"] {
+  border-radius: 999px;
+}
+
+/* ─── Liquid glass ───────────────────────────────────────────────────────── */
+/* Translucent, blurred material with a bright top rim and soft specular
+   highlight, in the spirit of iOS 26. Falls back to a solid surface where
+   backdrop-filter is unsupported or transparency is reduced. */
+
+/* Position lives in the components layer so Tailwind's fixed/sticky/absolute
+   utilities (and libraries like sonner) can still place glass elements. */
+@layer components {
+  .liquid-glass {
+    position: relative;
+  }
+}
+
+.liquid-glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-shadow);
+  isolation: isolate;
+}
+
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 70% at 20% 0%, rgb(255 255 255 / 0.35), transparent 55%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.12), transparent 40%);
+  opacity: 0.8;
+}
+
+.dark .liquid-glass::before {
+  background:
+    radial-gradient(120% 70% at 20% 0%, rgb(255 255 255 / 0.1), transparent 55%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 40%);
+}
+
+.liquid-glass-strong {
+  background: var(--glass-bg-strong);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass {
+    background: hsl(var(--card));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass {
+    background: hsl(var(--card));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Dialogs and sheets from the UI kit use the strong glass material. */
+[role="dialog"][data-state="open"].liquid-glass,
+[role="alertdialog"][data-state="open"].liquid-glass {
+  background: var(--glass-bg-strong);
+}
+
+/* ─── Press feedback (spring) ────────────────────────────────────────────── */
+
+.vireon-workspace button:not(:disabled),
+.vireon-workspace a[href],
+.vireon-public-catalog button:not(:disabled),
+.pressable {
+  transition-property: transform, background-color, color, border-color, box-shadow, opacity;
+  transition-duration: 0.35s;
+  transition-timing-function: var(--ios-spring);
+}
+
+.vireon-workspace button:not(:disabled):active,
+.vireon-public-catalog button:not(:disabled):active,
+.pressable:active {
+  transform: scale(0.96);
+  transition-duration: 0.08s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vireon-workspace button:active,
+  .vireon-public-catalog button:active,
+  .pressable:active {
+    transform: none;
+  }
+}
+
+/* ─── Loading screen ─────────────────────────────────────────────────────── */
+
+.ios-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: hsl(var(--background));
+}
+
+.ios-app-icon {
+  width: 84px;
+  height: 84px;
+  border-radius: 22.5%;
+  background: linear-gradient(160deg, #ffffff, #eef2f0);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 18px 40px -16px rgb(10 138 99 / 0.45);
+  display: grid;
+  place-items: center;
+}
+
+.dark .ios-app-icon {
+  background: linear-gradient(160deg, #2c2c2e, #1c1c1e);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 18px 40px -16px rgb(0 0 0 / 0.8);
+}
+
+/* iOS activity indicator: 8 spokes fading in sequence. */
+.ios-spinner {
+  position: relative;
+  width: 22px;
+  height: 22px;
+}
+
+.ios-spinner span {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 2.4px;
+  height: 6.5px;
+  margin-left: -1.2px;
+  border-radius: 2px;
+  background: hsl(var(--muted-foreground));
+  transform-origin: 50% 11px;
+  animation: ios-spoke 0.8s linear infinite;
+}
+
+@keyframes ios-spoke {
+  from { opacity: 1; }
+  to { opacity: 0.15; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-spinner span {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Sonner banners: let the glass material win over sonner's own surface. */
+[data-sonner-toast].liquid-glass {
+  background: var(--glass-bg-strong) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    var(--glass-shadow) !important;
+}
+
+/* The workspace header is a glass bar (older rules painted it solid). */
+.vireon-workspace > main > header.liquid-glass {
+  background: var(--glass-bg);
+  border: 0;
+}
+
+/* Grouped settings rows, iOS "inset grouped" list. */
+.ios-group {
+  overflow: hidden;
+  border-radius: 18px;
+  background: hsl(var(--card));
+  box-shadow: var(--vireon-shadow-panel);
+}
+
+.ios-group > * + * {
+  border-top: 1px solid hsl(var(--border) / 0.7);
+}
+
+/* iOS switch */
+.ios-switch {
+  position: relative;
+  width: 51px;
+  height: 31px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: hsl(var(--foreground) / 0.12);
+  transition: background-color 0.25s var(--ios-spring);
+}
+
+.ios-switch[aria-checked="true"] {
+  background: #34c759;
+}
+
+.ios-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.15), 0 1px 1px rgb(0 0 0 / 0.16);
+  transition: transform 0.3s var(--ios-spring);
+}
+
+.ios-switch[aria-checked="true"]::after {
+  transform: translateX(20px);
+}
+
+.vireon-workspace .ios-switch:active {
+  transform: none;
+}
+
+/* Segmented control */
+.ios-segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: hsl(var(--foreground) / 0.07);
+}
+
+.ios-segmented button {
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+}
+
+.ios-segmented button[aria-pressed="true"] {
+  background: hsl(var(--card));
+  font-weight: 600;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 0 0 0.5px rgb(0 0 0 / 0.04);
+}
+
+.dark .ios-segmented button[aria-pressed="true"] {
+  background: hsl(240 3% 30%);
+}
+
+/* Page kickers read as iOS section captions, not terminal text. */
+.vireon-workspace .vireon-page-kicker,
+.vireon-public-catalog .vireon-page-kicker {
+  font-family: var(--ios-font);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  text-transform: none;
+}

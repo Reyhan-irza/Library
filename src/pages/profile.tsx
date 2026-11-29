@@ -3,6 +3,7 @@ import { Check, Eye, EyeOff, KeyRound, Loader2, LockKeyhole, RefreshCw, Shield, 
 import { toast } from "sonner";
 import { useGetMe, useChangePassword } from "@/hooks/api";
 import { cn } from "@/lib/utils";
+import { AppPreferences } from "@/components/app-preferences";
 
 export default function ProfilePage() {
   const { data: me, isLoading, isError, refetch } = useGetMe();
@@ -296,6 +297,7 @@ export default function ProfilePage() {
           </section>
         </div>
       )}
+      <AppPreferences />
     </div>
   );
 }
