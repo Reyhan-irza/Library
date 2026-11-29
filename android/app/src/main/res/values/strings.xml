@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VIREON Library</string>
+    <string name="title_activity_main">VIREON Library</string>
+    <string name="package_name">id.vireon.library</string>
+    <string name="custom_url_scheme">id.vireon.library</string>
+</resources>
