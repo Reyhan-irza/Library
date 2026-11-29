@@ -10,8 +10,10 @@ import {
   Command,
   CornerDownLeft,
   LogIn,
+  Smartphone,
 } from "lucide-react";
 import { Link } from "wouter";
+import { isNativeApp } from "@/lib/native";
 
 const MENU_ITEMS = [
   {
@@ -333,6 +335,24 @@ export function LandingMobileMenu({
                 </span>
                 <ChevronRight className="h-4 w-4 text-white/45" aria-hidden="true" />
               </Link>
+
+              {!isNativeApp && (
+                <Link
+                  href="/download"
+                  onClick={onClose}
+                  data-testid="link-mobile-menu-download"
+                  className="flex min-h-[54px] items-center justify-between border border-white/10 bg-white/[0.04] px-4 text-left text-white/75 transition-colors hover:border-white/25 hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#54d8b2] sm:col-span-2"
+                >
+                  <span className="flex items-center gap-3">
+                    <Smartphone className="h-4 w-4 text-white/55" aria-hidden="true" />
+                    <span>
+                      <span className="block text-[13px] font-bold">Aplikasi Android</span>
+                      <span className="mt-0.5 block text-[10px] text-white/35">Unduh & pratinjau</span>
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-white/45" aria-hidden="true" />
+                </Link>
+              )}
             </div>
 
             <motion.div

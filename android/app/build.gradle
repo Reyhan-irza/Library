@@ -20,6 +20,15 @@ android {
     // shell). Without it, release builds are produced unsigned.
     def keystorePath = System.getenv("VIREON_KEYSTORE_PATH")
     signingConfigs {
+        // Shared debug key so every CI build carries the same signature and
+        // installed copies can be updated in place. Not a secret: it only signs
+        // the directly-distributed debug APK.
+        debug {
+            storeFile file("vireon-debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
         if (keystorePath) {
             release {
                 storeFile file(keystorePath)
@@ -30,6 +39,9 @@ android {
         }
     }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             if (keystorePath) {
                 signingConfig signingConfigs.release

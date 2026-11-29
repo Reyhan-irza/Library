@@ -794,11 +794,20 @@ export function useCreateStaff() {
       // Save the current admin session and restore it after creating the new account.
       const { data: { session: currentSession } } = await supabase.auth.getSession();
 
+      // Only invited emails become staff; the role comes from the invite, never
+      // from sign-up metadata (see 202611290001_harden_staff_access.sql).
+      const { error: inviteError } = await supabase.rpc('admin_invite_staff', {
+        p_email: input.email,
+        p_name: input.name,
+        p_role: input.role,
+      });
+      if (inviteError) throw inviteError;
+
       const { data, error } = await supabase.auth.signUp({
         email: input.email,
         password: input.password,
         options: {
-          data: { name: input.name, role: input.role },
+          data: { name: input.name },
         },
       });
       if (error) throw error;

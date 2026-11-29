@@ -23,7 +23,7 @@ export default function AppModal({ open, onClose, title, children, scrollable = 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="absolute inset-0 bg-slate-950/48"
+            className="absolute inset-0 bg-black/30"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -32,10 +32,10 @@ export default function AppModal({ open, onClose, title, children, scrollable = 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: "spring", stiffness: 320, damping: 30 }}
-            className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-lg border border-border bg-card shadow-[0_18px_50px_rgba(34,48,42,0.18)]"
+            className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[26px] liquid-glass liquid-glass-strong"
           >
             <div
-              className="sticky top-0 z-10 flex items-center justify-between border-b border-border/50 bg-card p-4 sm:p-5"
+              className="sticky top-0 z-10 flex items-center justify-between border-b border-border/40 bg-card/85 p-4 sm:p-5"
             >
                 <h2 className="text-sm font-bold text-foreground font-heading">
                 {title}

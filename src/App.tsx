@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Route, Switch, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/theme-provider";
-import AnimatedBackground from "@/components/animated-bg";
 import Layout from "@/components/layout";
 import { isAuthenticated, initAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import VIREON_LOGO from "@/assets/logo";
+import { AnimatePresence } from "framer-motion";
+import { isNativeApp } from "@/lib/native";
+import { LaunchScreen } from "@/components/launch-screen";
+import { AppToaster } from "@/components/app-toaster";
 
 import LandingPage from "@/pages/landing";
 import LoginPage from "@/pages/login";
@@ -23,6 +24,7 @@ import ProfilePage from "@/pages/profile";
 import ReportsPage from "@/pages/reports";
 import CatalogPage from "@/pages/catalog";
 import RequestStatusPage from "@/pages/request-status";
+import DownloadPage from "@/pages/download";
 import NotFoundPage from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -86,6 +88,9 @@ function AppRoutes() {
       <Route path="/request-status">
         {() => <RequestStatusPage />}
       </Route>
+      <Route path="/download">
+        {() => <DownloadPage />}
+      </Route>
 
       {/* Protected routes */}
       <Route path="/dashboard">
@@ -131,7 +136,10 @@ export default function App() {
   useEffect(() => {
     // Sync Supabase session → localStorage, then mark as ready.
     // Nothing renders until this resolves — eliminates auth flicker.
-    initAuth().finally(() => setReady(true));
+    // In the Android app the launch screen stays briefly so it reads as
+    // intentional; on the web it disappears as soon as auth is known.
+    const minimum = new Promise((resolve) => window.setTimeout(resolve, isNativeApp ? 700 : 0));
+    void Promise.all([initAuth(), minimum]).finally(() => setReady(true));
 
     // Also react to live auth state changes (e.g. token expiry, signOut)
     const {
@@ -147,66 +155,16 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // ── Branded loading screen ────────────────────────────────────────────────
-  if (!ready) {
-    return (
-      <div
-        className="fixed inset-0 flex items-center justify-center bg-white z-50"
-        role="status"
-        aria-label="Memuat aplikasi"
-      >
-        <div className="flex flex-col items-center gap-5">
-          {/* Logo mark */}
-          <div className="w-14 h-14 shrink-0">
-            <img
-              src={VIREON_LOGO}
-              alt="VIREON"
-              className="w-full h-full object-contain"
-              loading="eager"
-              decoding="sync"
-            />
-          </div>
-
-          {/* Wordmark */}
-          <div className="text-center space-y-0.5">
-            <p className="text-[15px] font-bold text-slate-900 tracking-[0.06em]">
-              VIREON
-            </p>
-            <p
-              className="text-[10px] font-medium uppercase tracking-[0.14em]"
-              style={{ color: "hsl(161 10% 55%)" }}
-            >
-              Library System
-            </p>
-          </div>
-
-          {/* Loading indicator — three staggered dots */}
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            {[0, 0.18, 0.36].map((delay, i) => (
-              <div
-                key={i}
-                className="w-1.5 h-1.5 rounded-full animate-pulse"
-                style={{
-                  background: "hsl(161 52% 40%)",
-                  animationDelay: `${delay}s`,
-                  animationDuration: "1.3s",
-                }}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // ── Full application ──────────────────────────────────────────────────────
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <AnimatedBackground />
-        <AppRoutes />
-        <Toaster richColors position="top-right" />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <AnimatePresence>{!ready && <LaunchScreen key="launch" />}</AnimatePresence>
+      {ready && (
+        <QueryClientProvider client={queryClient}>
+          <AppRoutes />
+          <AppToaster />
+        </QueryClientProvider>
+      )}
+    </ThemeProvider>
   );
 }

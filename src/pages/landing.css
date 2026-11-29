@@ -401,17 +401,49 @@ body:has(.vx)::before {
   display: flex;
   width: max-content;
   gap: 18px;
-  animation: vx-shelf 60s linear infinite;
+  will-change: transform;
 }
 
-.vx-shelf:hover .vx-shelf-track {
-  animation-play-state: paused;
+/* ─── Journey ───────────────────────────────────────────────────────────── */
+/* Static by default: steps stack. The motion hook adds .is-pinned, which
+   overlays the steps so a scrubbed timeline can swap them in place. */
+
+.vx-journey-pin {
+  padding: 6rem 0;
 }
 
-@keyframes vx-shelf {
-  to {
-    transform: translateX(-50%);
-  }
+.vx-journey-steps {
+  display: grid;
+  gap: 3rem;
+}
+
+.vx-journey-progress {
+  display: none;
+}
+
+.vx-journey.is-pinned .vx-journey-pin {
+  display: flex;
+  height: 100svh;
+  align-items: center;
+  overflow: hidden;
+  padding: 3rem 0 0;
+}
+
+.vx-journey.is-pinned .vx-journey-steps {
+  gap: 0;
+}
+
+.vx-journey.is-pinned .vx-journey-step {
+  grid-area: 1 / 1;
+}
+
+.vx-journey.is-pinned .vx-journey-progress {
+  display: block;
+}
+
+/* ScrollSmoother wrapper must not clip the fixed nav or pinned sections. */
+#smooth-content {
+  will-change: transform;
 }
 
 /* ─── Misc ──────────────────────────────────────────────────────────────── */
@@ -439,10 +471,6 @@ body:has(.vx)::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vx-shelf-track {
-    animation: none;
-  }
-
   .vx *,
   .vx *::before,
   .vx *::after {
