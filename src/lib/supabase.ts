@@ -1,18 +1,24 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+// Trim so an empty or whitespace-only build variable counts as "missing".
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
 
-if (!supabaseUrl || !supabaseAnonKey) {
+/** False when the build was made without Supabase credentials. */
+export const supabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+
+if (!supabaseConfigured) {
   console.warn(
     '[Supabase] VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY belum dikonfigurasi. ' +
     'Salin .env.example ke .env dan isi dengan kredensial Supabase Anda.'
   );
 }
 
+// createClient throws on an empty URL, which would blank the whole app before
+// React renders. Fall back to a placeholder so the UI can still explain itself.
 export const supabase = createClient(
-  supabaseUrl ?? 'https://placeholder.supabase.co',
-  supabaseAnonKey ?? 'placeholder-key',
+  supabaseUrl || 'https://placeholder.supabase.co',
+  supabaseAnonKey || 'placeholder-key',
   {
     auth: {
       persistSession: true,

@@ -40,6 +40,18 @@ jobs:
           # The default package list includes the removed 'tools' package.
           packages: platform-tools platforms;android-36 build-tools;35.0.0 build-tools;36.0.0
 
+      # An APK built without these talks to no server and is useless; refuse to
+      # publish one. Ordinary builds only warn so forks and PRs still build.
+      - name: Check Supabase configuration
+        run: |
+          if [ -z "${VITE_SUPABASE_URL// }" ] || [ -z "${VITE_SUPABASE_ANON_KEY// }" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "::error::Repository secrets VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are missing; refusing to publish a release APK without them."
+              exit 1
+            fi
+            echo "::warning::VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set; this APK will show 'Aplikasi belum tersambung'."
+          fi
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
