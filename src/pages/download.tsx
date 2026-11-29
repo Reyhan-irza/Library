@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -22,9 +22,12 @@ import {
   PhoneStatus,
   Reveal,
   SiteFooter,
+  SmoothScroll,
+  scrollToId,
   useShowcaseBooks,
   whatsappLink,
 } from "@/components/vireon-showcase";
+import { useSmoothPage } from "@/hooks/use-smooth-page";
 
 const REPO = "Reyhan-irza/Library";
 const RELEASES_URL = `https://github.com/${REPO}/releases`;
@@ -288,26 +291,28 @@ export default function DownloadPage() {
     };
   }, []);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  useSmoothPage(rootRef);
+
   // Support /download#contact from other pages.
   useEffect(() => {
     if (window.location.hash !== "#contact") return;
-    const timer = window.setTimeout(
-      () => document.getElementById("contact")?.scrollIntoView({ block: "start" }),
-      120,
-    );
+    const timer = window.setTimeout(() => scrollToId("contact"), 300);
     return () => window.clearTimeout(timer);
   }, []);
 
   return (
-    <div className="vx min-h-screen overflow-x-clip">
+    <div ref={rootRef} className="vx min-h-screen overflow-x-clip">
       <GlobalNav />
-      <main>
-        <DownloadHero />
-        <Previews />
-        <InstallSteps />
-        <BuildForYou />
-      </main>
-      <SiteFooter />
+      <SmoothScroll>
+        <main>
+          <DownloadHero />
+          <Previews />
+          <InstallSteps />
+          <BuildForYou />
+        </main>
+        <SiteFooter />
+      </SmoothScroll>
     </div>
   );
 }

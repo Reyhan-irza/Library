@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { motion, useReducedMotion } from "framer-motion";
+import { ScrollSmoother } from "@/lib/gsap";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import VIREON_LOGO from "@/assets/logo";
 import { LandingMobileMenu, MobileMenuMark } from "@/components/landing-mobile-menu";
@@ -14,7 +14,6 @@ import type { PublicCatalogBook } from "@/types";
  * generated cover art, phone mockups, contact links and the footer.
  */
 
-export const EASE = [0.25, 0.1, 0.25, 1] as const;
 export const NAV_HEIGHT = 48;
 
 export function fmt(n: number): string {
@@ -24,33 +23,36 @@ export function fmt(n: number): string {
 export function scrollToId(id: string) {
   const target = document.getElementById(id);
   if (!target) return;
+  const smoother = ScrollSmoother.get();
+  if (smoother) {
+    smoother.scrollTo(target, true, `top ${NAV_HEIGHT}px`);
+    return;
+  }
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const top = target.getBoundingClientRect().top + window.scrollY - NAV_HEIGHT;
   window.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
 }
 
-/** Fade + rise once the block enters the viewport. Static when motion is reduced. */
-export function Reveal({
-  children,
-  delay = 0,
-  className,
-}: {
-  children: ReactNode;
-  delay?: number;
-  className?: string;
-}) {
-  const reduced = useReducedMotion();
-  if (reduced) return <div className={className}>{children}</div>;
+/**
+ * A block that rises into view. The animation itself is applied by the
+ * page's GSAP motion hook (`useSmoothPage`), so without motion it is static.
+ */
+export function Reveal({ children, className }: { children: ReactNode; delay?: number; className?: string }) {
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.25 }}
-      transition={{ duration: 0.9, delay, ease: EASE }}
-    >
+    <div data-reveal className={className}>
       {children}
-    </motion.div>
+    </div>
+  );
+}
+
+/**
+ * Smooth-scroll container. Fixed elements (the nav) must render outside it.
+ */
+export function SmoothScroll({ children }: { children: ReactNode }) {
+  return (
+    <div id="smooth-wrapper">
+      <div id="smooth-content">{children}</div>
+    </div>
   );
 }
 

@@ -1,13 +1,5 @@
 import { Link } from "wouter";
-import {
-  motion,
-  useMotionValueEvent,
-  useReducedMotion,
-  useScroll,
-  useTransform,
-  type MotionValue,
-} from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -26,7 +18,6 @@ import type { PublicCatalogBook } from "@/types";
 import { isNativeApp } from "@/lib/native";
 import {
   CoverArt,
-  EASE,
   GlobalNav,
   Phone,
   PhoneRequest,
@@ -34,13 +25,14 @@ import {
   PhoneStatus,
   Reveal,
   SiteFooter,
+  SmoothScroll,
   fmt,
   scrollToId,
   useShowcaseBooks,
 } from "@/components/vireon-showcase";
+import { gsap, MOTION_OK, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
+import { useSmoothPage } from "@/hooks/use-smooth-page";
 import "./landing.css";
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 // ─── Hero ────────────────────────────────────────────────────────────────────
 
@@ -128,104 +120,60 @@ function LaptopCatalog({ books, isLoading }: { books: PublicCatalogBook[]; isLoa
 }
 
 function Hero() {
-  const reduced = useReducedMotion();
-  const deviceRef = useRef<HTMLDivElement>(null);
   const { books, isLoading } = useShowcaseBooks(8);
-  const { scrollYProgress } = useScroll({ target: deviceRef, offset: ["start end", "center center"] });
-  const scale = useTransform(scrollYProgress, [0, 1], [0.86, 1]);
-  const rotateX = useTransform(scrollYProgress, [0, 1], [14, 0]);
-
-  const intro = (delay: number) =>
-    reduced
-      ? {}
-      : {
-          initial: { opacity: 0, y: 24 },
-          animate: { opacity: 1, y: 0 },
-          transition: { duration: 1, delay, ease: EASE },
-        };
 
   return (
-    <section className="relative overflow-hidden bg-white pt-12">
-      <div className="mx-auto max-w-[1024px] px-4 pt-16 text-center sm:px-6 sm:pt-24">
-        <motion.p {...intro(0)} className="vx-eyebrow">VIREON Library</motion.p>
-        <motion.h1 {...intro(0.08)} className="vx-display mx-auto mt-3 max-w-[14ch]">
-          Perpustakaan, <span className="vx-gradient-text">versi terbaiknya.</span>
-        </motion.h1>
-        <motion.p {...intro(0.18)} className="vx-lead mx-auto mt-6 max-w-[34ch]">
+    <section data-hero className="relative overflow-hidden bg-white pt-12">
+      <div data-hero-copy className="mx-auto max-w-[1024px] px-4 pt-16 text-center sm:px-6 sm:pt-24">
+        <p data-hero-intro className="vx-eyebrow">VIREON Library</p>
+        <h1 className="vx-display mx-auto mt-3 max-w-[14ch]">
+          <span className="block overflow-hidden pb-[0.08em]">
+            <span data-hero-line className="block">Perpustakaan,</span>
+          </span>
+          <span className="block overflow-hidden pb-[0.08em]">
+            <span data-hero-line className="vx-gradient-text block">versi terbaiknya.</span>
+          </span>
+        </h1>
+        <p data-hero-intro className="vx-lead mx-auto mt-6 max-w-[34ch]">
           Temukan buku, ajukan pinjaman, dan pantau statusnya dari mana saja. Tanpa kartu kertas. Tanpa antre.
-        </motion.p>
-        <motion.div {...intro(0.28)} className="mt-9 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+        </p>
+        <div data-hero-intro className="mt-9 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
           <Link href="/catalog" className="vx-btn vx-btn-primary" data-testid="link-hero-catalog">
             Jelajahi koleksi
           </Link>
           <Link href="/login" className="vx-link" data-testid="link-hero-login">
             Masuk ke ruang kerja <ChevronRight className="h-4 w-4" />
           </Link>
-        </motion.div>
+        </div>
       </div>
 
       <div className="relative mx-auto mt-16 max-w-[1100px] px-4 pb-24 sm:mt-20 sm:px-8 sm:pb-32 [perspective:1600px]">
-        <div className="vx-glow pointer-events-none absolute inset-x-[10%] top-[8%] h-[70%]" aria-hidden="true" />
-        <motion.div
-          ref={deviceRef}
-          style={reduced ? undefined : { scale, rotateX, transformOrigin: "50% 100%" }}
-          className="relative"
-          role="img"
-          aria-label="Tampilan katalog VIREON di laptop"
-        >
+        <div data-speed="0.85" className="vx-glow pointer-events-none absolute inset-x-[10%] top-[8%] h-[70%]" aria-hidden="true" />
+        <div data-hero-device className="relative" style={{ transformOrigin: "50% 100%" }} role="img" aria-label="Tampilan katalog VIREON di laptop">
           <div className="vx-laptop-screen">
             <div className="aspect-[16/10] overflow-hidden rounded-[8px] text-[clamp(7px,1.45vw,16px)]">
               <LaptopCatalog books={books} isLoading={isLoading} />
             </div>
           </div>
           <div className="vx-laptop-base" />
-        </motion.div>
+        </div>
       </div>
     </section>
   );
 }
 
-// ─── Statement (scroll-linked word reveal) ───────────────────────────────────
+// ─── Statement (pinned, words light up while scrolling) ──────────────────────
 
 const STATEMENT =
   "VIREON tahu di rak mana setiap judul berada, siapa yang sedang membacanya, dan kapan ia kembali. Jadi pustakawan bisa fokus pada hal yang paling penting: pembaca.";
 
-function StatementWord({
-  word,
-  index,
-  total,
-  progress,
-}: {
-  word: string;
-  index: number;
-  total: number;
-  progress: MotionValue<number>;
-}) {
-  const start = index / total;
-  const opacity = useTransform(progress, [start, start + 1 / total], [0.16, 1]);
-  return (
-    <motion.span style={{ opacity }} className="inline">
-      {word}{" "}
-    </motion.span>
-  );
-}
-
 function Statement() {
-  const reduced = useReducedMotion();
-  const ref = useRef<HTMLParagraphElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.45"] });
-  const words = STATEMENT.split(" ");
-
   return (
-    <section id="about" className="vx-dark scroll-mt-12 py-28 sm:py-40">
+    <section id="about" data-statement className="vx-dark flex min-h-[100svh] scroll-mt-12 items-center py-24">
       <div className="mx-auto max-w-[980px] px-6">
         <p className="vx-eyebrow mb-6">Bukan sekadar daftar buku</p>
-        <p ref={ref} className="vx-headline text-[clamp(2rem,4.6vw,3.5rem)] leading-[1.12]">
-          {reduced
-            ? STATEMENT
-            : words.map((word, i) => (
-                <StatementWord key={i} word={word} index={i} total={words.length} progress={scrollYProgress} />
-              ))}
+        <p data-statement-text className="vx-headline text-[clamp(1.75rem,4.6vw,3.5rem)] leading-[1.14]">
+          {STATEMENT}
         </p>
       </div>
     </section>
@@ -233,6 +181,40 @@ function Statement() {
 }
 
 // ─── Numbers ─────────────────────────────────────────────────────────────────
+
+/** Counts up the first time it scrolls into view; plain number otherwise. */
+function CountUp({ value, loading }: { value: number | undefined; loading: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const played = useRef(false);
+
+  useGSAP(
+    () => {
+      const el = ref.current;
+      if (!el || value === undefined || played.current) return;
+      const mm = gsap.matchMedia();
+      mm.add(MOTION_OK, () => {
+        const counter = { n: 0 };
+        el.textContent = fmt(0);
+        gsap.to(counter, {
+          n: value,
+          duration: 1.8,
+          ease: "power3.out",
+          scrollTrigger: { trigger: el, start: "top 88%", once: true },
+          onStart: () => {
+            played.current = true;
+          },
+          onUpdate: () => {
+            el.textContent = fmt(Math.round(counter.n));
+          },
+        });
+      });
+      return () => mm.revert();
+    },
+    { dependencies: [value] },
+  );
+
+  return <span ref={ref}>{value !== undefined ? fmt(value) : loading ? "…" : "—"}</span>;
+}
 
 function Numbers() {
   const { data: stats, isLoading, isError, refetch, isFetching } = useLandingStats();
@@ -256,12 +238,12 @@ function Numbers() {
 
         <div className="mt-14 grid grid-cols-1 gap-x-12 gap-y-12 sm:grid-cols-2">
           {items.map(({ value, label }, i) => (
-            <Reveal key={label} delay={i * 0.06} className="border-t border-white/15 pt-6">
+            <Reveal key={label} className="border-t border-white/15 pt-6">
               <p
                 className="vx-gradient-text text-[clamp(3.5rem,9vw,6rem)] font-bold leading-none tracking-[-0.05em] tabular-nums"
                 data-testid={`text-landing-stat-value-${i}`}
               >
-                {value !== undefined ? fmt(value) : isLoading ? "…" : "—"}
+                <CountUp value={value} loading={isLoading} />
               </p>
               <p className="mt-3 text-[1.1875rem] font-medium text-[#f5f5f7]">{label}</p>
             </Reveal>
@@ -293,7 +275,9 @@ function Numbers() {
   );
 }
 
-// ─── Journey (sticky phone) ──────────────────────────────────────────────────
+// ─── Journey (pinned phone walkthrough) ──────────────────────────────────────
+// Without motion the three steps simply stack. With motion the section pins
+// and a scrubbed timeline swaps steps and phone screens (see useLandingMotion).
 
 const STEPS = [
   {
@@ -314,16 +298,7 @@ const STEPS = [
 ] as const;
 
 function Journey() {
-  const reduced = useReducedMotion();
-  const ref = useRef<HTMLElement>(null);
-  const [active, setActive] = useState(0);
   const { books } = useShowcaseBooks(6);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-
-  useMotionValueEvent(scrollYProgress, "change", (v) => {
-    setActive(Math.min(STEPS.length - 1, Math.max(0, Math.floor(v * STEPS.length))));
-  });
-
   const screens = [
     <PhoneSearch key="search" books={books} />,
     <PhoneRequest key="request" book={books[0] ?? null} />,
@@ -331,54 +306,43 @@ function Journey() {
   ];
 
   return (
-    <section id="how" ref={ref} className="vx-alt relative scroll-mt-12" style={{ height: `${STEPS.length * 100 + 40}vh` }}>
-      <div className="sticky top-12 flex h-[calc(100vh-3rem)] flex-col justify-center overflow-hidden">
-        <div className="mx-auto grid w-full max-w-[1024px] grid-cols-1 items-center gap-4 px-6 sm:gap-6 lg:grid-cols-2 lg:gap-16">
+    <section id="how" data-journey className="vx-alt vx-journey scroll-mt-12">
+      <div data-journey-pin className="vx-journey-pin">
+        <div className="mx-auto grid w-full max-w-[1024px] grid-cols-1 items-center gap-6 px-6 lg:grid-cols-2 lg:gap-16">
           <div className="order-2 lg:order-1">
             <p className="vx-eyebrow">Cara kerja</p>
-            <div className="relative mt-3 min-h-[16rem] sm:min-h-[17.5rem]">
+            <ol className="vx-journey-steps mt-3">
               {STEPS.map((step, i) => (
-                <motion.div
-                  key={step.kicker}
-                  className="absolute inset-0"
-                  initial={false}
-                  animate={{ opacity: active === i ? 1 : 0, y: reduced ? 0 : active === i ? 0 : active > i ? -24 : 24 }}
-                  transition={{ duration: reduced ? 0 : 0.5, ease: EASE }}
-                  aria-hidden={active !== i}
-                >
+                <li key={step.kicker} data-step className="vx-journey-step">
                   <p className="font-mono text-[0.8125rem] text-[#6e6e73]">
                     0{i + 1} — {step.kicker}
                   </p>
                   <h2 className="vx-title mt-3 max-w-[18ch]">{step.title}</h2>
                   <p className="vx-body mt-4 max-w-[40ch]">{step.body}</p>
-                </motion.div>
+                </li>
               ))}
-            </div>
-            <div className="mt-4 flex gap-2" aria-hidden="true">
-              {STEPS.map((s, i) => (
-                <span
-                  key={s.kicker}
-                  className={`h-1.5 rounded-full transition-all duration-500 ${active === i ? "w-8 bg-[#1d1d1f]" : "w-1.5 bg-black/20"}`}
-                />
-              ))}
+            </ol>
+            <div className="vx-journey-progress mt-6 h-[3px] w-40 overflow-hidden rounded-full bg-black/10" aria-hidden="true">
+              <span data-journey-progress className="block h-full w-full origin-left scale-x-0 rounded-full bg-[#1d1d1f]" />
             </div>
           </div>
 
           <div className="order-1 flex justify-center lg:order-2">
-            <Phone className="w-[min(44vw,21vh,250px)] sm:w-[min(280px,34vh)] lg:w-[300px]">
-              {screens.map((screen, i) => (
-                <motion.div
-                  key={i}
-                  className="absolute inset-0 bg-white"
-                  initial={false}
-                  animate={{ opacity: active === i ? 1 : 0, scale: reduced ? 1 : active === i ? 1 : 0.97 }}
-                  transition={{ duration: reduced ? 0 : 0.5, ease: EASE }}
-                  aria-hidden="true"
-                >
-                  {screen}
-                </motion.div>
-              ))}
-            </Phone>
+            <div data-journey-phone>
+              <Phone className="w-[min(44vw,21vh,250px)] sm:w-[min(280px,34vh)] lg:w-[300px]">
+                {screens.map((screen, i) => (
+                  <div
+                    key={i}
+                    data-screen
+                    className="absolute inset-0 bg-white"
+                    style={i === 0 ? undefined : { opacity: 0, visibility: "hidden" }}
+                    aria-hidden="true"
+                  >
+                    {screen}
+                  </div>
+                ))}
+              </Phone>
+            </div>
           </div>
         </div>
       </div>
@@ -392,8 +356,8 @@ function Shelf({ books }: { books: PublicCatalogBook[] }) {
   const items = books.length > 0 ? books : Array.from({ length: 10 }, () => null);
   const doubled = [...items, ...items];
   return (
-    <div className="vx-shelf mt-10 overflow-hidden" aria-hidden="true">
-      <div className="vx-shelf-track">
+    <div data-shelf className="vx-shelf mt-10 overflow-hidden" aria-hidden="true">
+      <div data-shelf-track className="vx-shelf-track">
         {doubled.map((book, i) => (
           <CoverArt
             key={i}
@@ -575,23 +539,23 @@ function AndroidSection() {
         </Reveal>
       </div>
 
-      <div className="relative mx-auto mt-16 flex max-w-[1024px] items-end justify-center gap-4 px-6 sm:gap-8" aria-hidden="true">
-        <div className="vx-glow pointer-events-none absolute inset-x-[15%] bottom-0 h-3/4" />
-        <Reveal delay={0.1} className="hidden -mb-16 sm:block">
+      <div data-phones className="relative mx-auto mt-16 flex max-w-[1024px] items-end justify-center gap-4 px-6 sm:gap-8" aria-hidden="true">
+        <div data-speed="0.9" className="vx-glow pointer-events-none absolute inset-x-[15%] bottom-0 h-3/4" />
+        <div data-phone-side="left" className="hidden -mb-16 sm:block">
           <Phone className="w-[220px]">
             <div className="absolute inset-0 bg-white"><PhoneRequest book={books[1] ?? null} /></div>
           </Phone>
-        </Reveal>
-        <Reveal className="relative z-10">
+        </div>
+        <div data-phone-center className="relative z-10">
           <Phone className="w-[min(70vw,270px)]">
             <div className="absolute inset-0 bg-white"><PhoneSearch books={books} /></div>
           </Phone>
-        </Reveal>
-        <Reveal delay={0.1} className="hidden -mb-16 sm:block">
+        </div>
+        <div data-phone-side="right" className="hidden -mb-16 sm:block">
           <Phone className="w-[220px]">
             <div className="absolute inset-0 bg-white"><PhoneStatus /></div>
           </Phone>
-        </Reveal>
+        </div>
       </div>
     </section>
   );
@@ -601,34 +565,165 @@ function AndroidSection() {
 
 function FinalCTA() {
   return (
-    <section className="bg-white py-28 text-center sm:py-40">
-      <Reveal className="mx-auto max-w-[900px] px-6">
+    <section data-final className="bg-white py-28 text-center sm:py-40">
+      <div className="mx-auto max-w-[900px] px-6">
         <BookOpen className="mx-auto h-10 w-10 text-[#0a8a63]" strokeWidth={1.5} aria-hidden="true" />
-        <h2 className="vx-headline mx-auto mt-6 max-w-[14ch]">Mulai dari satu buku.</h2>
-        <p className="vx-lead mx-auto mt-5 max-w-[36ch]">
-          Jelajahi koleksi sekarang, atau masuk untuk mengelola perpustakaan Anda.
-        </p>
-        <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-          <Link href="/catalog" className="vx-btn vx-btn-primary" data-testid="link-cta-catalog">
-            Jelajahi koleksi
-          </Link>
-          <Link href="/login" className="vx-btn vx-btn-secondary" data-testid="link-cta-login">
-            Masuk ke ruang kerja
-          </Link>
-        </div>
-      </Reveal>
+        <h2 data-final-title className="vx-headline mx-auto mt-6 max-w-[14ch]">Mulai dari satu buku.</h2>
+        <Reveal>
+          <p className="vx-lead mx-auto mt-5 max-w-[36ch]">
+            Jelajahi koleksi sekarang, atau masuk untuk mengelola perpustakaan Anda.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/catalog" className="vx-btn vx-btn-primary" data-testid="link-cta-catalog">
+              Jelajahi koleksi
+            </Link>
+            <Link href="/login" className="vx-btn vx-btn-secondary" data-testid="link-cta-login">
+              Masuk ke ruang kerja
+            </Link>
+          </div>
+        </Reveal>
+      </div>
     </section>
   );
+}
+
+// ─── Motion ──────────────────────────────────────────────────────────────────
+// All scroll choreography lives here so it can be created after the smoother
+// and torn down in one place. Selectors are data attributes on the sections.
+
+function landingChoreography(root: HTMLElement) {
+  const q = gsap.utils.selector(root);
+
+  // Hero: lines rise out of a mask, then the copy recedes as the laptop
+  // tilts up into place.
+  gsap
+    .timeline({ defaults: { ease: "expo.out" } })
+    .from(q("[data-hero-line]"), { yPercent: 110, duration: 1.4, stagger: 0.12 })
+    .from(q("[data-hero-intro]"), { autoAlpha: 0, y: 24, duration: 1.1, stagger: 0.08 }, "<0.15")
+    .from(q("[data-hero-device]"), { autoAlpha: 0, y: 120, duration: 1.6 }, "<0.1");
+
+  gsap.to(q("[data-hero-copy]"), {
+    yPercent: -18,
+    autoAlpha: 0.15,
+    ease: "none",
+    scrollTrigger: { trigger: q("[data-hero]")[0], start: "top top", end: "45% top", scrub: true },
+  });
+
+  gsap.fromTo(
+    q("[data-hero-device]"),
+    { scale: 0.8, rotateX: 22 },
+    {
+      scale: 1,
+      rotateX: 0,
+      ease: "none",
+      scrollTrigger: { trigger: q("[data-hero-device]")[0], start: "top 95%", end: "center 55%", scrub: true },
+    },
+  );
+
+  // Statement: pin the chapter and light the words up one by one.
+  const statementText = q("[data-statement-text]")[0];
+  const split = SplitText.create(statementText, { type: "words" });
+  gsap
+    .timeline({
+      scrollTrigger: {
+        trigger: q("[data-statement]")[0],
+        start: "top top",
+        end: "+=150%",
+        pin: true,
+        scrub: true,
+      },
+    })
+    .fromTo(split.words, { opacity: 0.14 }, { opacity: 1, stagger: 0.1, ease: "none" });
+
+  // Journey: pinned, scrubbed walkthrough that snaps to each step.
+  const journey = q("[data-journey]")[0];
+  journey.classList.add("is-pinned");
+  const steps = q("[data-step]");
+  const screens = q("[data-screen]");
+  gsap.set(steps.slice(1), { autoAlpha: 0, y: 48 });
+  gsap.set(screens.slice(1), { autoAlpha: 0, scale: 0.96 });
+
+  const walk = gsap.timeline({
+    defaults: { ease: "power2.inOut", duration: 1 },
+    scrollTrigger: {
+      trigger: journey,
+      start: "top top",
+      end: `+=${steps.length * 100}%`,
+      pin: q("[data-journey-pin]")[0],
+      scrub: 0.6,
+      snap: { snapTo: "labels", duration: { min: 0.2, max: 0.7 }, ease: "power1.inOut" },
+    },
+  });
+  walk.addLabel("step0").to({}, { duration: 0.6 });
+  for (let i = 1; i < steps.length; i++) {
+    walk
+      .to(steps[i - 1], { autoAlpha: 0, y: -48 })
+      .to(screens[i - 1], { autoAlpha: 0, scale: 1.04 }, "<")
+      .to(steps[i], { autoAlpha: 1, y: 0 }, "<0.25")
+      .to(screens[i], { autoAlpha: 1, scale: 1 }, "<")
+      .addLabel(`step${i}`)
+      .to({}, { duration: 0.6 });
+  }
+  walk.fromTo(q("[data-journey-progress]"), { scaleX: 0.08 }, { scaleX: 1, ease: "none", duration: walk.duration() }, 0);
+
+  gsap.fromTo(
+    q("[data-journey-phone]"),
+    { y: 120, rotate: -8 },
+    { y: 0, rotate: 0, ease: "none", scrollTrigger: { trigger: journey, start: "top bottom", end: "top top", scrub: true } },
+  );
+
+  // Shelf drifts sideways with the scroll instead of looping on its own.
+  gsap.fromTo(
+    q("[data-shelf-track]"),
+    { xPercent: 0 },
+    { xPercent: -30, ease: "none", scrollTrigger: { trigger: q("[data-shelf]")[0], start: "top bottom", end: "bottom top", scrub: true } },
+  );
+
+  // Android: the three phones fan out from the center.
+  const phones = q("[data-phones]")[0];
+  const phoneScroll = { trigger: phones, start: "top 90%", end: "top 30%", scrub: true };
+  gsap.fromTo(q("[data-phone-center]"), { y: 160, scale: 0.9 }, { y: 0, scale: 1, ease: "none", scrollTrigger: phoneScroll });
+  gsap.fromTo(
+    q('[data-phone-side="left"]'),
+    { xPercent: 70, rotate: 0, autoAlpha: 0 },
+    { xPercent: 0, rotate: -6, autoAlpha: 1, ease: "none", scrollTrigger: phoneScroll },
+  );
+  gsap.fromTo(
+    q('[data-phone-side="right"]'),
+    { xPercent: -70, rotate: 0, autoAlpha: 0 },
+    { xPercent: 0, rotate: 6, autoAlpha: 1, ease: "none", scrollTrigger: phoneScroll },
+  );
+
+  // Closing headline grows into place.
+  gsap.fromTo(
+    q("[data-final-title]"),
+    { scale: 0.72, autoAlpha: 0.1 },
+    { scale: 1, autoAlpha: 1, ease: "none", scrollTrigger: { trigger: q("[data-final]")[0], start: "top 85%", end: "center 55%", scrub: true } },
+  );
+
+  return () => {
+    split.revert();
+    journey.classList.remove("is-pinned");
+  };
 }
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function LandingPage() {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { books } = useShowcaseBooks(12);
+  useSmoothPage(rootRef, landingChoreography);
+
+  // Catalog data changes heights slightly; re-measure scroll positions.
+  useEffect(() => {
+    ScrollTrigger.refresh();
+  }, [books.length]);
+
   // Footer links from other pages arrive as "/#section".
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (!id) return;
-    const timer = window.setTimeout(() => scrollToId(id), 120);
+    const timer = window.setTimeout(() => scrollToId(id), 300);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -642,18 +737,20 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className="vx min-h-screen overflow-x-clip">
+    <div ref={rootRef} className="vx min-h-screen overflow-x-clip">
       <GlobalNav />
-      <main>
-        <Hero />
-        <Statement />
-        <Numbers />
-        <Journey />
-        <Highlights />
-        {!isNativeApp && <AndroidSection />}
-        <FinalCTA />
-      </main>
-      <SiteFooter note="Data pada halaman ini diambil langsung dari katalog dan statistik publik VIREON. Tampilan perangkat adalah ilustrasi antarmuka." />
+      <SmoothScroll>
+        <main>
+          <Hero />
+          <Statement />
+          <Numbers />
+          <Journey />
+          <Highlights />
+          {!isNativeApp && <AndroidSection />}
+          <FinalCTA />
+        </main>
+        <SiteFooter note="Data pada halaman ini diambil langsung dari katalog dan statistik publik VIREON. Tampilan perangkat adalah ilustrasi antarmuka." />
+      </SmoothScroll>
     </div>
   );
 }
