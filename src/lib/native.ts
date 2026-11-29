@@ -18,7 +18,8 @@ export async function initNativeShell(): Promise<void> {
 
   try {
     await App.addListener("backButton", ({ canGoBack }) => {
-      if (canGoBack && window.location.pathname !== "/") {
+      const home = ["/", "/catalog", "/dashboard"].includes(window.location.pathname);
+      if (canGoBack && !home) {
         window.history.back();
       } else {
         void App.exitApp();

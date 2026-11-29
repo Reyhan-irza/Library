@@ -25,6 +25,7 @@ import ReportsPage from "@/pages/reports";
 import CatalogPage from "@/pages/catalog";
 import RequestStatusPage from "@/pages/request-status";
 import DownloadPage from "@/pages/download";
+import { NativeGuestShell } from "@/components/guest-tab-bar";
 import NotFoundPage from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -67,8 +68,9 @@ function AppRoutes() {
   return (
     <Switch>
       {/* Public landing page — bypass if authenticated */}
+      {/* The marketing pages are for the web; the app opens on the catalog. */}
       <Route path="/">
-        {() => <PublicRoute component={LandingPage} />}
+        {() => (isNativeApp && !isAuthenticated() ? <Redirect to="/catalog" /> : <PublicRoute component={LandingPage} />)}
       </Route>
 
       {/* Cache-busted public share URL for social previews */}
@@ -78,18 +80,18 @@ function AppRoutes() {
 
       {/* Login — bypass if already authenticated */}
       <Route path="/login">
-        {() => <PublicRoute component={LoginPage} />}
+        {() => <NativeGuestShell><PublicRoute component={LoginPage} /></NativeGuestShell>}
       </Route>
 
       {/* Public catalog and request status — intentionally outside PrivateRoute */}
       <Route path="/catalog">
-        {() => <CatalogPage />}
+        {() => <NativeGuestShell><CatalogPage /></NativeGuestShell>}
       </Route>
       <Route path="/request-status">
-        {() => <RequestStatusPage />}
+        {() => <NativeGuestShell><RequestStatusPage /></NativeGuestShell>}
       </Route>
       <Route path="/download">
-        {() => <DownloadPage />}
+        {() => (isNativeApp ? <Redirect to="/catalog" /> : <DownloadPage />)}
       </Route>
 
       {/* Protected routes */}

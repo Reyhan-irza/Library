@@ -1,3 +1,5 @@
+import { isNativeApp } from "@/lib/native";
+import VIREON_LOGO from "@/assets/logo";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { motion } from "framer-motion";
@@ -59,12 +61,20 @@ export default function CatalogPage() {
     <main className="vireon-public-catalog min-h-screen bg-[#fbfaf6] text-slate-900">
       <header className="border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-emerald-700">
-            <ArrowLeft className="h-4 w-4" /> VIREON Library
-          </Link>
-          <Link href="/request-status" className="text-sm font-semibold text-emerald-700 hover:text-emerald-800">
-            Cek Status Peminjaman
-          </Link>
+          {isNativeApp ? (
+            <span className="inline-flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em] text-slate-900">
+              <img src={VIREON_LOGO} alt="" className="h-7 w-7 rounded-[8px]" /> VIREON
+            </span>
+          ) : (
+            <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-emerald-700">
+              <ArrowLeft className="h-4 w-4" /> VIREON Library
+            </Link>
+          )}
+          {!isNativeApp && (
+            <Link href="/request-status" className="text-sm font-semibold text-emerald-700 hover:text-emerald-800">
+              Cek Status Peminjaman
+            </Link>
+          )}
         </div>
       </header>
 

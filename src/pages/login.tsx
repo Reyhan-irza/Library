@@ -1,3 +1,4 @@
+import { isNativeApp } from "@/lib/native";
 /**
  * VIREON — Login Page (Phase 1 Premium Redesign)
  *
@@ -239,8 +240,10 @@ export default function LoginPage() {
         <div className="relative flex items-center justify-between px-6 sm:px-8 lg:px-10 pt-6 pb-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-slate-400 hover:text-slate-700 transition-colors duration-150 group"
+            className={`${isNativeApp ? "invisible" : "inline-flex"} items-center gap-1.5 text-[12.5px] font-medium text-slate-400 hover:text-slate-700 transition-colors duration-150 group`}
             aria-label="Kembali ke halaman beranda"
+            aria-hidden={isNativeApp || undefined}
+            tabIndex={isNativeApp ? -1 : undefined}
           >
             <ChevronLeft
               className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform duration-150"

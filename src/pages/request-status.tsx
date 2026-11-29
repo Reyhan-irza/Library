@@ -1,3 +1,4 @@
+import { isNativeApp } from "@/lib/native";
 import { useState } from "react";
 import { Link } from "wouter";
 import {
@@ -56,13 +57,16 @@ export default function RequestStatusPage() {
 
   return (
     <main className="min-h-screen bg-[#f4f1e9] text-slate-900">
-      <header className="border-b border-[#d9d4c8] bg-[#f4f1e9]">
-        <div className="mx-auto flex h-16 max-w-3xl items-center px-4 sm:px-6">
-          <Link href="/catalog" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-emerald-700">
-            <ArrowLeft className="h-4 w-4" /> Kembali ke katalog
-          </Link>
-        </div>
-      </header>
+      {/* In the app the tab bar already links back to the catalog. */}
+      {!isNativeApp && (
+        <header className="border-b border-[#d9d4c8] bg-[#f4f1e9]">
+          <div className="mx-auto flex h-16 max-w-3xl items-center px-4 sm:px-6">
+            <Link href="/catalog" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-emerald-700">
+              <ArrowLeft className="h-4 w-4" /> Kembali ke katalog
+            </Link>
+          </div>
+        </header>
+      )}
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <div className="mx-auto max-w-xl">
           <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-700">Request status / 02</p>
