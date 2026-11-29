@@ -4,10 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/components/theme-provider";
 import Layout from "@/components/layout";
 import { isAuthenticated, initAuth } from "@/lib/auth";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { AnimatePresence } from "framer-motion";
 import { isNativeApp } from "@/lib/native";
-import { LaunchScreen } from "@/components/launch-screen";
+import { LaunchScreen, MissingConfigScreen } from "@/components/launch-screen";
 import { AppToaster } from "@/components/app-toaster";
 
 import LandingPage from "@/pages/landing";
@@ -156,6 +156,16 @@ export default function App() {
   }, []);
 
   // ── Full application ──────────────────────────────────────────────────────
+  // An app build without Supabase credentials cannot do anything useful;
+  // say so plainly instead of showing empty screens.
+  if (isNativeApp && !supabaseConfigured) {
+    return (
+      <ThemeProvider>
+        <MissingConfigScreen />
+      </ThemeProvider>
+    );
+  }
+
   return (
     <ThemeProvider>
       <AnimatePresence>{!ready && <LaunchScreen key="launch" />}</AnimatePresence>

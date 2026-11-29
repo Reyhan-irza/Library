@@ -30,6 +30,28 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Last-resort error screen: if the app crashes before React renders,
+         show what happened instead of a blank page (plain ES5 on purpose). -->
+    <script>
+      (function () {
+        function show(message) {
+          var root = document.getElementById("root");
+          if (!root || root.childElementCount > 0) return;
+          root.innerHTML =
+            '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:32px;background:#f2f2f7;font-family:-apple-system,Roboto,sans-serif;text-align:center;color:#1d1d1f">' +
+            '<div style="max-width:360px"><p style="font-size:20px;font-weight:700;margin:0 0 8px">Aplikasi gagal dimuat</p>' +
+            '<p style="font-size:15px;line-height:1.5;color:#6e6e73;margin:0 0 16px">Coba tutup lalu buka lagi. Jika masih terjadi, kirim tangkapan layar ini ke pengelola.</p>' +
+            '<pre style="white-space:pre-wrap;font-size:12px;color:#6e6e73;background:#fff;border-radius:12px;padding:12px;text-align:left;margin:0"></pre></div></div>';
+          root.querySelector("pre").textContent = String(message).slice(0, 400) + "\n\n" + navigator.userAgent;
+        }
+        window.addEventListener("error", function (e) { show(e.message || e.error); });
+        window.addEventListener("unhandledrejection", function (e) {
+          var r = e.reason;
+          // Only a failure before first render blanks the app; later ones are handled in-app.
+          show((r && r.message) || r);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

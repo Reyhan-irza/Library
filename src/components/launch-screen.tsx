@@ -60,3 +60,21 @@ export function LaunchScreen() {
     </motion.div>
   );
 }
+
+/** Shown by app builds that were made without Supabase credentials. */
+export function MissingConfigScreen() {
+  return (
+    <div className="ios-splash px-8 text-center" role="alert">
+      <div className="flex max-w-sm flex-col items-center">
+        <div className="ios-app-icon">
+          <img src={VIREON_LOGO} alt="" className="h-12 w-12 object-contain" />
+        </div>
+        <p className="mt-6 text-[20px] font-bold tracking-[-0.02em] text-foreground">Aplikasi belum tersambung</p>
+        <p className="mt-2 text-[15px] leading-6 text-muted-foreground">
+          Versi aplikasi ini dibuat tanpa alamat server perpustakaan. Unduh versi terbaru dari halaman
+          unduhan, atau hubungi pengelola perpustakaan.
+        </p>
+      </div>
+    </div>
+  );
+}

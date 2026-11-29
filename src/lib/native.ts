@@ -16,13 +16,17 @@ export async function initNativeShell(): Promise<void> {
     import("@capacitor/status-bar"),
   ]);
 
-  App.addListener("backButton", ({ canGoBack }) => {
-    if (canGoBack && window.location.pathname !== "/") {
-      window.history.back();
-    } else {
-      void App.exitApp();
-    }
-  });
+  try {
+    await App.addListener("backButton", ({ canGoBack }) => {
+      if (canGoBack && window.location.pathname !== "/") {
+        window.history.back();
+      } else {
+        void App.exitApp();
+      }
+    });
+  } catch {
+    // Without the plugin the system back button keeps its default behaviour.
+  }
 
   try {
     await StatusBar.setStyle({ style: Style.Light });
