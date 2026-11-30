@@ -130,6 +130,38 @@ export function CoverArt({
 }
 
 
+// ─── People ──────────────────────────────────────────────────────────────────
+// Hand-drawn people from Open Peeps (CC0, Pablo Stanley), pre-rendered to SVG
+// by scripts/render-peeps.cjs so the page ships small static files.
+
+export type PersonName =
+  | "student-hijab-standing"
+  | "student-sitting"
+  | "student-phone"
+  | "student-reading"
+  | "student-pointing"
+  | "librarian";
+
+export function Person({
+  name,
+  className = "",
+  eager = false,
+  ...rest
+}: { name: PersonName; className?: string; eager?: boolean } & React.HTMLAttributes<HTMLImageElement>) {
+  return (
+    <img
+      src={`/illustrations/${name}.svg`}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      className={`pointer-events-none select-none ${className}`}
+      {...rest}
+    />
+  );
+}
+
 // ─── Phone screens ───────────────────────────────────────────────────────────
 
 export function PhoneSearch({ books }: { books: PublicCatalogBook[] }) {

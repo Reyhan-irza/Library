@@ -19,6 +19,7 @@ import { isNativeApp } from "@/lib/native";
 import {
   CoverArt,
   GlobalNav,
+  Person,
   Phone,
   PhoneRequest,
   PhoneSearch,
@@ -149,13 +150,23 @@ function Hero() {
 
       <div className="relative mx-auto mt-16 max-w-[1100px] px-4 pb-24 sm:mt-20 sm:px-8 sm:pb-32 [perspective:1600px]">
         <div data-speed="0.85" className="vx-glow pointer-events-none absolute inset-x-[10%] top-[8%] h-[70%]" aria-hidden="true" />
-        <div data-hero-device className="relative" style={{ transformOrigin: "50% 100%" }} role="img" aria-label="Tampilan katalog VIREON di laptop">
+        <div data-hero-device className="relative" style={{ transformOrigin: "50% 100%" }} role="img" aria-label="Siswa di samping laptop yang menampilkan katalog VIREON">
+          <Person
+            name="student-sitting"
+            eager
+            data-peep
+            className="absolute bottom-[calc(100%-0.6%)] right-[6%] z-10 h-[30%] w-auto sm:h-[34%]"
+          />
           <div className="vx-laptop-screen">
             <div className="aspect-[16/10] overflow-hidden rounded-[8px] text-[clamp(7px,1.45vw,16px)]">
               <LaptopCatalog books={books} isLoading={isLoading} />
             </div>
           </div>
           <div className="vx-laptop-base" />
+          <div data-peep className="absolute -left-[3%] bottom-[-3%] z-10 h-[58%] sm:-left-[6%] sm:h-[64%]">
+            <div className="absolute bottom-[4%] left-1/2 -z-10 aspect-square w-[150%] -translate-x-1/2 rounded-full bg-[#3ddc97]/20" />
+            <Person name="student-hijab-standing" eager className="h-full w-auto" />
+          </div>
         </div>
       </div>
     </section>
@@ -328,7 +339,11 @@ function Journey() {
           </div>
 
           <div className="order-1 flex justify-center lg:order-2">
-            <div data-journey-phone>
+            <div data-journey-phone className="relative">
+              <div className="absolute -left-[62%] bottom-[-4%] hidden h-[58%] lg:block">
+                <div className="absolute bottom-0 left-1/2 -z-10 aspect-square w-[105%] -translate-x-1/2 rounded-full bg-[#0a8a63]/10" />
+                <Person name="student-phone" className="h-full w-auto" />
+              </div>
               <Phone className="w-[min(44vw,21vh,250px)] sm:w-[min(280px,34vh)] lg:w-[300px]">
                 {screens.map((screen, i) => (
                   <div
@@ -405,8 +420,9 @@ function Highlights() {
           <Reveal className="md:col-span-3">
             <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
               <ArrowLeftRight className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
-              <h3 className="vx-title mt-5 text-[1.75rem]">Pinjam tanpa antre.</h3>
-              <p className="vx-body mt-3">
+              <Person name="student-reading" className="absolute -right-3 top-6 h-28 w-auto opacity-95 sm:h-32" />
+              <h3 className="vx-title mt-5 pr-24 text-[1.75rem] sm:pr-28">Pinjam tanpa antre.</h3>
+              <p className="vx-body mt-3 pr-16 sm:pr-24">
                 Siswa mengajukan pinjaman dari katalog. Pustakawan menyetujui dengan satu ketukan.
               </p>
               <div className="mt-auto pt-10">
@@ -472,6 +488,10 @@ function Highlights() {
               <Users className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
               <h3 className="vx-title mt-5 text-[1.75rem]">Akses sesuai peran.</h3>
               <p className="vx-body mt-3">Admin, pustakawan, dan anggota masing-masing melihat yang mereka butuhkan.</p>
+              <div className="relative -mb-8 mt-auto flex justify-center pt-6 sm:-mb-10">
+                <div className="absolute bottom-0 left-1/2 aspect-square w-40 -translate-x-1/2 translate-y-1/3 rounded-full bg-[#ff9f6e]/20" />
+                <Person name="librarian" className="relative h-40 w-auto" />
+              </div>
             </div>
           </Reveal>
 
@@ -567,7 +587,24 @@ function FinalCTA() {
   return (
     <section data-final className="bg-white py-28 text-center sm:py-40">
       <div className="mx-auto max-w-[900px] px-6">
-        <BookOpen className="mx-auto h-10 w-10 text-[#0a8a63]" strokeWidth={1.5} aria-hidden="true" />
+        <div className="flex justify-center -space-x-5" aria-hidden="true">
+          {(
+            [
+              ["student-pointing", "#d7f5e8"],
+              ["librarian", "#ffe3cc"],
+              ["student-phone", "#dbe7ff"],
+            ] as const
+          ).map(([name, tint], i) => (
+            <div
+              key={name}
+              data-final-peep
+              className="flex h-24 w-24 items-end justify-center overflow-hidden rounded-full ring-4 ring-white sm:h-28 sm:w-28"
+              style={{ background: tint, zIndex: i === 1 ? 2 : 1 }}
+            >
+              <Person name={name} className="h-[88%] w-auto translate-y-[4%]" />
+            </div>
+          ))}
+        </div>
         <h2 data-final-title className="vx-headline mx-auto mt-6 max-w-[14ch]">Mulai dari satu buku.</h2>
         <Reveal>
           <p className="vx-lead mx-auto mt-5 max-w-[36ch]">
@@ -600,7 +637,18 @@ function landingChoreography(root: HTMLElement) {
     .timeline({ defaults: { ease: "expo.out" } })
     .from(q("[data-hero-line]"), { yPercent: 110, duration: 1.4, stagger: 0.12 })
     .from(q("[data-hero-intro]"), { autoAlpha: 0, y: 24, duration: 1.1, stagger: 0.08 }, "<0.15")
-    .from(q("[data-hero-device]"), { autoAlpha: 0, y: 120, duration: 1.6 }, "<0.1");
+    .from(q("[data-hero-device]"), { autoAlpha: 0, y: 120, duration: 1.6 }, "<0.1")
+    .from(q("[data-peep]"), { autoAlpha: 0, y: 40, scale: 0.9, transformOrigin: "50% 100%", duration: 1, stagger: 0.15, ease: "back.out(1.6)" }, "-=0.9");
+
+  gsap.from(q("[data-final-peep]"), {
+    y: 50,
+    autoAlpha: 0,
+    scale: 0.85,
+    duration: 0.9,
+    stagger: 0.12,
+    ease: "back.out(1.7)",
+    scrollTrigger: { trigger: q("[data-final]")[0], start: "top 80%", once: true },
+  });
 
   gsap.to(q("[data-hero-copy]"), {
     yPercent: -18,
