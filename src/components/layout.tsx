@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/theme-provider";
 import { useGetNotifications, useGlobalSearch, useLogout } from "@/hooks/api";
+import { startStaffPush } from "@/lib/push";
 import { getUser } from "@/lib/auth";
 import {
   Command,
@@ -849,6 +850,9 @@ export default function Layout({ children }: LayoutProps) {
   useSwipeBetweenTabs(mobilePrimaryRoutes, isMobile && !mobileMenuOpen);
 
   useEffect(() => { setMobileMenuOpen(false); }, [location]);
+
+  const [, navigate] = useLocation();
+  useEffect(() => { void startStaffPush(navigate).catch(() => undefined); }, [navigate]);
 
   return (
     <div className="vireon-workspace min-h-screen bg-background flex">

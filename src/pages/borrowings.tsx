@@ -102,7 +102,11 @@ export default function BorrowingsPage() {
   }, []);
 
   const [search, setSearch] = useState("");
-  const [queueTab, setQueueTab] = useState<QueueTab>("pending");
+  // Notifications link to /borrowings?tab=… to open the matching queue.
+  const [queueTab, setQueueTab] = useState<QueueTab>(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    return queueTabs.some(t => t.value === tab) ? (tab as QueueTab) : "pending";
+  });
   const [showAdd, setShowAdd] = useState(false);
   const [returnId, setReturnId] = useState<number | null>(null);
   const [returnCondition, setReturnCondition] = useState("GOOD");

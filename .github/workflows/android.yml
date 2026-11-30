@@ -52,6 +52,21 @@ jobs:
             echo "::warning::VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY are not set; this APK will show 'Aplikasi belum tersambung'."
           fi
 
+      # Firebase config for push notifications. Without it the app still
+      # builds and works, just without notifications.
+      - name: Add Firebase config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "${GOOGLE_SERVICES_JSON// }" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            python3 -c "import json; d=json.load(open('android/app/google-services.json')); assert any(c['client_info']['android_client_info']['package_name']=='id.vireon.library' for c in d['client']), 'package id.vireon.library not in google-services.json'"
+            echo "VITE_PUSH_ENABLED=true" >> "$GITHUB_ENV"
+            echo "Push notifications enabled"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON is not set; this APK has no push notifications."
+          fi
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
