@@ -135,7 +135,7 @@ function DownloadHero() {
             {isLoading
               ? "Memeriksa versi terbaru…"
               : apk
-                ? `Versi ${apk.version.replace(/^v/, "")} · ${formatSize(apk.sizeBytes)} · ${formatDate(apk.publishedAt)}`
+                ? `Versi ${apk.version.replace(/^v\.?/i, "")} · ${formatSize(apk.sizeBytes)} · ${formatDate(apk.publishedAt)}`
                 : "Buka halaman rilis untuk versi terbaru"}
             {" · Android 7.0 ke atas"}
           </p>

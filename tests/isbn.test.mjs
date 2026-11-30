@@ -77,3 +77,39 @@ test("parses an Open Library response", () => {
   });
   assert.equal(parseOpenLibrary({}, "9780306406157"), null);
 });
+
+import { normalizeIssn, parsePublicationId, samePublicationId, isIssn, parseCrossrefJournal } from "../src/lib/isbn.ts";
+
+test("validates typed ISSNs, including X check characters", () => {
+  assert.equal(normalizeIssn("0317-8471"), "0317-8471");
+  assert.equal(normalizeIssn("ISSN 0378-5955"), "0378-5955");
+  assert.equal(normalizeIssn("2049-3630"), "2049-3630");
+  assert.equal(normalizeIssn("0000-006X"), "0000-006X");
+  assert.equal(normalizeIssn("0317-8472"), null); // bad check character
+});
+
+test("extracts the ISSN from a serial's 977 barcode", () => {
+  // 977 + 0317847 + 00 + EAN check digit
+  assert.equal(normalizeIssn("9770317847001"), "0317-8471");
+  assert.equal(normalizeIssn("9770317847002"), null); // bad EAN check digit
+});
+
+test("classifies codes as ISBN or ISSN", () => {
+  assert.deepEqual(parsePublicationId("978-979-3062-79-2"), { kind: "isbn", value: "9789793062792" });
+  assert.deepEqual(parsePublicationId("9770317847001"), { kind: "issn", value: "0317-8471" });
+  assert.equal(parsePublicationId("8992696404725"), null);
+  assert.equal(isIssn("0317-8471"), true);
+  assert.equal(isIssn("9789793062792"), false);
+});
+
+test("matches stored identifiers regardless of formatting", () => {
+  assert.equal(samePublicationId("978-979-3062-79-2", { kind: "isbn", value: "9789793062792" }), true);
+  assert.equal(samePublicationId("03178471", { kind: "issn", value: "0317-8471" }), true);
+  assert.equal(samePublicationId("0317-8471", { kind: "isbn", value: "9789793062792" }), false);
+});
+
+test("parses a Crossref journal response", () => {
+  assert.deepEqual(parseCrossrefJournal({ message: { title: "Jurnal Pendidikan", publisher: "Universitas X" } }),
+    { title: "Jurnal Pendidikan", publisher: "Universitas X", source: "Crossref" });
+  assert.equal(parseCrossrefJournal({ status: "error" }), null);
+});

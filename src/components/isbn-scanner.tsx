@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Camera, Keyboard, X } from "lucide-react";
-import { normalizeIsbn } from "@/lib/isbn";
+import { parsePublicationId, type PublicationId } from "@/lib/isbn";
 import { feedback } from "@/lib/feedback";
 
 type Status = "starting" | "scanning" | "denied" | "unavailable";
@@ -11,10 +11,11 @@ interface BarcodeDetectorLike {
 }
 
 /**
- * Full-screen camera scanner for the ISBN barcode on the back of a book.
+ * Full-screen camera scanner for the barcode on a book (ISBN, 978/979) or a
+ * magazine (ISSN, 977).
  * Uses the platform BarcodeDetector when it supports EAN-13 (fast, native)
  * and falls back to ZXing, loaded only when the scanner opens. A code must be
- * read twice in a row and pass the ISBN checksum before it is accepted.
+ * read twice in a row and pass the ISBN/ISSN checksum before it is accepted.
  */
 export function IsbnScanner({
   open,
@@ -23,7 +24,7 @@ export function IsbnScanner({
 }: {
   open: boolean;
   onClose: () => void;
-  onDetected: (isbn13: string) => void;
+  onDetected: (id: PublicationId) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<Status>("starting");
@@ -46,9 +47,9 @@ export function IsbnScanner({
     setHint(null);
 
     function accept(raw: string) {
-      const isbn = normalizeIsbn(raw);
-      if (!isbn) {
-        setHint("Itu bukan barcode ISBN. Arahkan ke barcode berawalan 978/979.");
+      const id = parsePublicationId(raw);
+      if (!id) {
+        setHint("Bukan barcode buku/majalah. Cari barcode berawalan 978/979 (buku) atau 977 (majalah).");
         last = "";
         return;
       }
@@ -59,7 +60,7 @@ export function IsbnScanner({
       if (cancelled) return;
       cancelled = true;
       feedback("success");
-      onDetectedRef.current(isbn);
+      onDetectedRef.current(id);
     }
 
     async function start() {
@@ -129,14 +130,14 @@ export function IsbnScanner({
 
   function submitManual(e: React.FormEvent) {
     e.preventDefault();
-    const isbn = normalizeIsbn(manual);
-    if (!isbn) {
+    const id = parsePublicationId(manual);
+    if (!id) {
       setManualError(true);
       feedback("error");
       return;
     }
     feedback("success");
-    onDetected(isbn);
+    onDetected(id);
   }
 
   return (
@@ -149,7 +150,7 @@ export function IsbnScanner({
           exit={{ opacity: 0 }}
           role="dialog"
           aria-modal="true"
-          aria-label="Pindai barcode ISBN"
+          aria-label="Pindai barcode ISBN atau ISSN"
           data-testid="isbn-scanner"
         >
           <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" playsInline muted />
@@ -169,7 +170,7 @@ export function IsbnScanner({
           </div>
 
           <div className="relative flex items-center justify-between px-4" style={{ paddingTop: "max(env(safe-area-inset-top), 16px)" }}>
-            <p className="text-[17px] font-semibold">Pindai ISBN</p>
+            <p className="text-[17px] font-semibold">Pindai Barcode</p>
             <button
               type="button"
               onClick={onClose}
@@ -183,9 +184,9 @@ export function IsbnScanner({
           <div className="relative mt-auto px-4" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 20px)" }}>
             <p className="mb-3 text-center text-[15px] text-white/85" aria-live="polite">
               {status === "starting" && "Menyalakan kamera…"}
-              {status === "scanning" && (hint ?? "Arahkan ke barcode di sampul belakang buku")}
-              {status === "denied" && "Akses kamera ditolak. Izinkan kamera di pengaturan, atau ketik ISBN di bawah."}
-              {status === "unavailable" && "Kamera tidak tersedia di perangkat ini. Ketik ISBN di bawah."}
+              {status === "scanning" && (hint ?? "Arahkan ke barcode di sampul buku atau majalah")}
+              {status === "denied" && "Akses kamera ditolak. Izinkan kamera di pengaturan, atau ketik ISBN/ISSN di bawah."}
+              {status === "unavailable" && "Kamera tidak tersedia di perangkat ini. Ketik ISBN/ISSN di bawah."}
             </p>
             <form onSubmit={submitManual} className="liquid-glass flex items-center gap-2 rounded-2xl p-2">
               <Keyboard size={18} className="ml-2 shrink-0 text-white/70" aria-hidden="true" />
@@ -195,9 +196,8 @@ export function IsbnScanner({
                   setManual(e.target.value);
                   setManualError(false);
                 }}
-                inputMode="numeric"
-                placeholder="Atau ketik ISBN (10/13 digit)"
-                aria-label="Ketik ISBN"
+                placeholder="Atau ketik ISBN / ISSN"
+                aria-label="Ketik ISBN atau ISSN"
                 aria-invalid={manualError || undefined}
                 className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-white placeholder:text-white/50 focus:outline-none"
                 // Workspace styles paint inputs as cards; this one sits on glass.
@@ -207,7 +207,7 @@ export function IsbnScanner({
                 Pakai
               </button>
             </form>
-            {manualError && <p className="mt-2 text-center text-[13px] text-[#ff8a80]">ISBN tidak valid. Periksa lagi angkanya.</p>}
+            {manualError && <p className="mt-2 text-center text-[13px] text-[#ff8a80]">ISBN/ISSN tidak valid. Periksa lagi angkanya.</p>}
             {status === "unavailable" || status === "denied" ? null : (
               <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-white/50">
                 <Camera size={13} aria-hidden="true" /> Gambar kamera tidak disimpan atau dikirim ke mana pun
