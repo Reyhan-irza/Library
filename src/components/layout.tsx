@@ -1,8 +1,11 @@
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
+import { ActivityIndicator } from "@/components/launch-screen";
 import VIREON_LOGO from "@/assets/logo";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence, useDragControls, useReducedMotion, type PanInfo } from "framer-motion";
 import { feedback } from "@/lib/feedback";
+import { SwipeTabBar, useSwipeBetweenTabs, type SwipeTab } from "@/components/swipe-tab-bar";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   LayoutDashboard, BookOpen, ArrowLeftRight, Users, FolderOpen,
   Archive, UserCog, Heart, User, BarChart3, LogOut, Moon, Sun,
@@ -677,56 +680,22 @@ function Header() {
 
 const mobilePrimaryRoutes = ["/dashboard", "/books", "/borrowings", "/members"];
 
-/** Floating liquid-glass tab bar, iOS 26 style. */
+/** Floating liquid-glass tab bar; drag along it to scrub between tabs. */
 function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
-  const [location] = useLocation();
   const navSections = useNavSections();
   const allItems = navSections.flatMap(section => section.items);
-  const primaryItems = mobilePrimaryRoutes
+  const tabs: SwipeTab[] = mobilePrimaryRoutes
     .map(route => allItems.find(item => item.to === route))
-    .filter((item): item is NavItem => Boolean(item));
+    .filter((item): item is NavItem => Boolean(item))
+    .map(({ to, label, icon, badge }) => ({ to, label, icon, badge }));
 
   return (
-    <nav
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 md:hidden"
-      style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
-      aria-label="Navigasi utama"
-      data-testid="nav-mobile-bottom"
-    >
-      <div className="liquid-glass pointer-events-auto mx-auto flex h-[62px] max-w-md items-center gap-1 rounded-full px-1.5">
-        {primaryItems.map(item => {
-          const Icon = item.icon;
-          const active = location === item.to || location.startsWith(item.to + "/");
-          return (
-            <Link
-              key={item.to}
-              href={item.to}
-              onClick={() => !active && feedback("select")}
-              className={cn(
-                "relative flex h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-1 text-[10px] font-semibold transition-colors",
-                active ? "text-primary" : "text-foreground/70",
-              )}
-              aria-current={active ? "page" : undefined}
-              data-testid={`link-mobile-${item.to.slice(1)}`}
-            >
-              {active && (
-                <motion.span
-                  layoutId="tab-pill"
-                  className="absolute inset-0 rounded-full bg-foreground/[0.07]"
-                  transition={{ type: "spring", stiffness: 500, damping: 38 }}
-                  aria-hidden="true"
-                />
-              )}
-              <Icon size={20} strokeWidth={active ? 2.2 : 1.8} className="relative" aria-hidden="true" />
-              <span className="relative max-w-full truncate">{item.label}</span>
-              {item.badge ? (
-                <span className="absolute right-1/2 top-1 min-w-4 translate-x-[150%] rounded-full bg-[#ff3b30] px-1 text-[9px] font-bold leading-4 text-white">
-                  {item.badge}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
+    <SwipeTabBar
+      tabs={tabs}
+      pillId="tab-pill"
+      label="Navigasi utama"
+      testId="nav-mobile-bottom"
+      trailing={
         <button
           type="button"
           onClick={() => {
@@ -740,8 +709,8 @@ function MobileBottomNav({ onMenuClick }: { onMenuClick: () => void }) {
           <MoreHorizontal size={20} aria-hidden="true" />
           <span>Menu</span>
         </button>
-      </div>
-    </nav>
+      }
+    />
   );
 }
 
@@ -876,6 +845,8 @@ export default function Layout({ children }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [location] = useLocation();
   const reduced = useReducedMotion();
+  const isMobile = useIsMobile();
+  useSwipeBetweenTabs(mobilePrimaryRoutes, isMobile && !mobileMenuOpen);
 
   useEffect(() => { setMobileMenuOpen(false); }, [location]);
 
@@ -896,15 +867,24 @@ export default function Layout({ children }: LayoutProps) {
             key={location}
             initial={reduced ? { opacity: 0 } : { opacity: 0, x: 28 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={reduced ? { opacity: 0 } : { opacity: 0, x: -16 }}
+            exit={reduced ? { opacity: 0, transition: { duration: 0.08 } } : { opacity: 0, x: -12, transition: { duration: 0.1 } }}
             transition={
               reduced
-                ? { duration: 0.15 }
-                : { x: { type: "spring", stiffness: 420, damping: 40 }, opacity: { duration: 0.18 } }
+                ? { duration: 0.12 }
+                : { x: { type: "spring", stiffness: 520, damping: 44 }, opacity: { duration: 0.14 } }
             }
             className="min-w-0 flex-1 p-4 pb-28 md:px-8 md:py-7"
           >
-            {children}
+            {/* Pages load as separate chunks; keep the shell on screen meanwhile. */}
+            <Suspense
+              fallback={
+                <div className="grid min-h-[50vh] place-items-center" role="status" aria-label="Memuat halaman">
+                  <ActivityIndicator />
+                </div>
+              }
+            >
+              {children}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>

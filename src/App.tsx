@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Route, Switch, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/components/theme-provider";
-import Layout from "@/components/layout";
 import { isAuthenticated, initAuth } from "@/lib/auth";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 import { AnimatePresence } from "framer-motion";
@@ -10,22 +9,69 @@ import { isNativeApp } from "@/lib/native";
 import { LaunchScreen, MissingConfigScreen } from "@/components/launch-screen";
 import { AppToaster } from "@/components/app-toaster";
 
-import LandingPage from "@/pages/landing";
-import LoginPage from "@/pages/login";
-import DashboardPage from "@/pages/dashboard";
-import BooksPage from "@/pages/books";
-import BorrowingsPage from "@/pages/borrowings";
-import MembersPage from "@/pages/members";
-import CategoriesPage from "@/pages/categories";
-import RacksPage from "@/pages/racks";
-import StaffPage from "@/pages/staff";
-import FavoritesPage from "@/pages/favorites";
-import ProfilePage from "@/pages/profile";
-import ReportsPage from "@/pages/reports";
-import CatalogPage from "@/pages/catalog";
-import RequestStatusPage from "@/pages/request-status";
-import DownloadPage from "@/pages/download";
-import NotFoundPage from "@/pages/not-found";
+import { NativeGuestShell } from "@/components/guest-tab-bar";
+import { ActivityIndicator } from "@/components/launch-screen";
+
+// Every page is its own chunk: the app only downloads and parses the screen
+// it is showing (the Android app never needs the landing page or GSAP).
+const LandingPage = lazy(() => import("@/pages/landing"));
+const LoginPage = lazy(() => import("@/pages/login"));
+const DashboardPage = lazy(() => import("@/pages/dashboard"));
+const BooksPage = lazy(() => import("@/pages/books"));
+const BorrowingsPage = lazy(() => import("@/pages/borrowings"));
+const MembersPage = lazy(() => import("@/pages/members"));
+const CategoriesPage = lazy(() => import("@/pages/categories"));
+const RacksPage = lazy(() => import("@/pages/racks"));
+const StaffPage = lazy(() => import("@/pages/staff"));
+const FavoritesPage = lazy(() => import("@/pages/favorites"));
+const ProfilePage = lazy(() => import("@/pages/profile"));
+const ReportsPage = lazy(() => import("@/pages/reports"));
+const CatalogPage = lazy(() => import("@/pages/catalog"));
+const RequestStatusPage = lazy(() => import("@/pages/request-status"));
+const DownloadPage = lazy(() => import("@/pages/download"));
+const NotFoundPage = lazy(() => import("@/pages/not-found"));
+const Layout = lazy(() => import("@/components/layout"));
+
+/**
+ * Start downloading the first screen while the launch screen is still up, so
+ * the two overlap instead of running one after the other.
+ */
+function preloadFirstScreen() {
+  if (isAuthenticated()) {
+    void import("@/components/layout");
+    void import("@/pages/dashboard");
+  } else if (isNativeApp) {
+    void import("@/pages/catalog");
+  }
+}
+
+/** Warm the chunks the user is most likely to open next, when the CPU is idle. */
+function prefetchLikelyPages() {
+  const idle = (cb: () => void) => {
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(cb, { timeout: 3000 });
+    else setTimeout(cb, 1500);
+  };
+  idle(() => {
+    if (isAuthenticated()) {
+      void import("@/components/layout");
+      void import("@/pages/dashboard");
+      void import("@/pages/books");
+      void import("@/pages/borrowings");
+      void import("@/pages/members");
+    } else if (isNativeApp) {
+      void import("@/pages/request-status");
+      void import("@/pages/login");
+    }
+  });
+}
+
+function RouteFallback() {
+  return (
+    <div className="grid min-h-[60vh] place-items-center" role="status" aria-label="Memuat halaman">
+      <ActivityIndicator />
+    </div>
+  );
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -67,8 +113,9 @@ function AppRoutes() {
   return (
     <Switch>
       {/* Public landing page — bypass if authenticated */}
+      {/* The marketing pages are for the web; the app opens on the catalog. */}
       <Route path="/">
-        {() => <PublicRoute component={LandingPage} />}
+        {() => (isNativeApp && !isAuthenticated() ? <Redirect to="/catalog" /> : <PublicRoute component={LandingPage} />)}
       </Route>
 
       {/* Cache-busted public share URL for social previews */}
@@ -78,18 +125,18 @@ function AppRoutes() {
 
       {/* Login — bypass if already authenticated */}
       <Route path="/login">
-        {() => <PublicRoute component={LoginPage} />}
+        {() => <NativeGuestShell><PublicRoute component={LoginPage} /></NativeGuestShell>}
       </Route>
 
       {/* Public catalog and request status — intentionally outside PrivateRoute */}
       <Route path="/catalog">
-        {() => <CatalogPage />}
+        {() => <NativeGuestShell><CatalogPage /></NativeGuestShell>}
       </Route>
       <Route path="/request-status">
-        {() => <RequestStatusPage />}
+        {() => <NativeGuestShell><RequestStatusPage /></NativeGuestShell>}
       </Route>
       <Route path="/download">
-        {() => <DownloadPage />}
+        {() => (isNativeApp ? <Redirect to="/catalog" /> : <DownloadPage />)}
       </Route>
 
       {/* Protected routes */}
@@ -138,8 +185,12 @@ export default function App() {
     // Nothing renders until this resolves — eliminates auth flicker.
     // In the Android app the launch screen stays briefly so it reads as
     // intentional; on the web it disappears as soon as auth is known.
-    const minimum = new Promise((resolve) => window.setTimeout(resolve, isNativeApp ? 700 : 0));
-    void Promise.all([initAuth(), minimum]).finally(() => setReady(true));
+    preloadFirstScreen();
+    const minimum = new Promise((resolve) => window.setTimeout(resolve, isNativeApp ? 350 : 0));
+    void Promise.all([initAuth(), minimum]).finally(() => {
+      setReady(true);
+      prefetchLikelyPages();
+    });
 
     // Also react to live auth state changes (e.g. token expiry, signOut)
     const {
@@ -171,7 +222,9 @@ export default function App() {
       <AnimatePresence>{!ready && <LaunchScreen key="launch" />}</AnimatePresence>
       {ready && (
         <QueryClientProvider client={queryClient}>
-          <AppRoutes />
+          <Suspense fallback={<RouteFallback />}>
+            <AppRoutes />
+          </Suspense>
           <AppToaster />
         </QueryClientProvider>
       )}

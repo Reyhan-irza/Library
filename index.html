@@ -22,11 +22,19 @@
     <meta name="twitter:image:alt" content="VIREON Library — ruang kerja perpustakaan digital." />
     <title>VIREON Library — Ruang kerja perpustakaan digital</title>
     <link rel="canonical" href="https://vireon-lib.vercel.app/" />
-    <!-- Preload critical images so hero renders instantly -->
-    <link rel="preload" as="image" href="/library-bg.jpg" fetchpriority="high" type="image/jpeg" />
     <!-- Preload logo so it is already in cache when React mounts -->
     <link rel="preload" as="image" href="/vireon-logo-new.png" fetchpriority="high" type="image/png" />
     <link rel="icon" type="image/png" href="/vireon-logo-new.png" />
+    <!-- Web fonts are optional (system fonts come first), so load them without
+         blocking the first paint. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
   </head>
   <body>
     <div id="root"></div>
