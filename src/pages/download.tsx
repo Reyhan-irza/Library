@@ -109,7 +109,7 @@ function DownloadHero() {
   const href = apk?.url ?? RELEASES_URL;
 
   return (
-    <section className="bg-white pt-12">
+    <section className="vx-aurora bg-white pt-12">
       <div className="mx-auto max-w-[1024px] px-6 pb-20 pt-16 text-center sm:pb-28 sm:pt-24">
         <p className="vx-eyebrow inline-flex items-center gap-2">
           <Smartphone className="h-4 w-4" aria-hidden="true" /> VIREON untuk Android

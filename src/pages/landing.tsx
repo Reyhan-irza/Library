@@ -124,7 +124,7 @@ function Hero() {
   const { books, isLoading } = useShowcaseBooks(8);
 
   return (
-    <section data-hero className="relative overflow-hidden bg-white pt-12">
+    <section data-hero className="vx-aurora bg-white pt-12">
       <div data-hero-copy className="mx-auto max-w-[1024px] px-4 pt-16 text-center sm:px-6 sm:pt-24">
         <p data-hero-intro className="vx-eyebrow">VIREON Library</p>
         <h1 className="vx-display mx-auto mt-3 max-w-[14ch]">
@@ -391,7 +391,7 @@ function Highlights() {
   const { books } = useShowcaseBooks(12);
 
   return (
-    <section id="features" className="vx-alt scroll-mt-12 pb-24 pt-4 sm:pb-32">
+    <section id="features" className="vx-alt vx-wash scroll-mt-12 pb-24 pt-4 sm:pb-32">
       <div className="mx-auto max-w-[1024px] px-4 sm:px-6">
         <Reveal className="px-2 pb-12 pt-16 sm:pt-24">
           <h2 className="vx-headline max-w-[16ch]">Semua yang dibutuhkan ruang baca.</h2>
@@ -585,7 +585,7 @@ function AndroidSection() {
 
 function FinalCTA() {
   return (
-    <section data-final className="bg-white py-28 text-center sm:py-40">
+    <section data-final className="vx-aurora vx-wash-bottom py-28 text-center sm:py-40">
       <div className="mx-auto max-w-[900px] px-6">
         <div className="flex justify-center -space-x-5" aria-hidden="true">
           {(
