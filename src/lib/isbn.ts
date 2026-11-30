@@ -132,3 +132,87 @@ export async function lookupIsbn(isbn13: string, timeoutMs = 7000): Promise<Isbn
     return null;
   }
 }
+
+// ─── ISSN (magazines, journals, newspapers) ─────────────────────────────────
+
+function issnCheckChar(first7: string): string {
+  let sum = 0;
+  for (let i = 0; i < 7; i++) sum += Number(first7[i]) * (8 - i);
+  const check = (11 - (sum % 11)) % 11;
+  return check === 10 ? "X" : String(check);
+}
+
+/**
+ * Returns a valid ISSN as "1234-567X" from a typed ISSN in any formatting, or
+ * from a serial's EAN-13 barcode (977 + 7 ISSN digits + 2 variant digits +
+ * check digit). Returns null otherwise.
+ */
+export function normalizeIssn(raw: string): string | null {
+  const cleaned = raw.toUpperCase().replace(/^ISSN:?/, "").replace(/[^0-9X]/g, "");
+
+  if (cleaned.length === 13 && /^977\d{10}$/.test(cleaned)) {
+    if (ean13CheckDigit(cleaned.slice(0, 12)) !== Number(cleaned[12])) return null;
+    const first7 = cleaned.slice(3, 10);
+    return `${first7.slice(0, 4)}-${first7.slice(4)}${issnCheckChar(first7)}`;
+  }
+
+  if (cleaned.length === 8 && /^\d{7}[\dX]$/.test(cleaned)) {
+    if (issnCheckChar(cleaned.slice(0, 7)) !== cleaned[7]) return null;
+    return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
+  }
+
+  return null;
+}
+
+export type PublicationId = { kind: "isbn"; value: string } | { kind: "issn"; value: string };
+
+/** Classifies a scanned or typed code as a book ISBN or a serial ISSN. */
+export function parsePublicationId(raw: string): PublicationId | null {
+  const isbn = normalizeIsbn(raw);
+  if (isbn) return { kind: "isbn", value: isbn };
+  const issn = normalizeIssn(raw);
+  if (issn) return { kind: "issn", value: issn };
+  return null;
+}
+
+/** True for a stored identifier that is an ISSN ("1234-567X"). */
+export function isIssn(value: string | null | undefined): boolean {
+  return Boolean(value && normalizeIssn(value) && !normalizeIsbn(value));
+}
+
+/** Same publication identifier regardless of formatting (ISBN-10/13, hyphens). */
+export function samePublicationId(stored: string, id: PublicationId): boolean {
+  const parsed = parsePublicationId(stored);
+  if (parsed) return parsed.kind === id.kind && parsed.value === id.value;
+  return stored.replace(/[^0-9X]/gi, "").toUpperCase() === id.value.replace(/-/g, "");
+}
+
+export interface IssnMetadata {
+  title: string;
+  publisher?: string;
+  source: "Crossref";
+}
+
+/** Parses a Crossref `journals/{issn}` response (scholarly journals only). */
+export function parseCrossrefJournal(payload: unknown): IssnMetadata | null {
+  const message = (payload as { message?: Record<string, unknown> })?.message;
+  if (!message || typeof message.title !== "string" || !message.title) return null;
+  return {
+    title: message.title,
+    publisher: typeof message.publisher === "string" ? message.publisher : undefined,
+    source: "Crossref",
+  };
+}
+
+/**
+ * Looks a serial up by ISSN. Only scholarly journals are generally known;
+ * popular magazines are not, and the caller falls back to manual entry or to
+ * an issue of the same magazine already in the collection.
+ */
+export async function lookupIssn(issn: string, timeoutMs = 7000): Promise<IssnMetadata | null> {
+  try {
+    return parseCrossrefJournal(await getJson(`https://api.crossref.org/journals/${issn}`, timeoutMs));
+  } catch {
+    return null;
+  }
+}

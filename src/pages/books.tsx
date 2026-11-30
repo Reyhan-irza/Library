@@ -15,12 +15,21 @@ import { SkeletonBookCard } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { uploadBookCover, validateBookCover } from "@/lib/book-cover";
-import { lookupIsbn, normalizeIsbn } from "@/lib/isbn";
+import { isIssn, lookupIsbn, lookupIssn, parsePublicationId, samePublicationId, type PublicationId } from "@/lib/isbn";
 import { IsbnScanner } from "@/components/isbn-scanner";
 
-/** Same ISBN regardless of hyphens or ISBN-10 vs ISBN-13. */
-function sameIsbn(a: string, isbn13: string) {
-  return (normalizeIsbn(a) ?? a.replace(/[^0-9X]/gi, "")) === isbn13;
+/** Newest issue first, so a new issue copies the latest details. */
+function matching(books: Book[], id: PublicationId, exceptId?: number) {
+  return books.filter(b => b.id !== exceptId && samePublicationId(b.isbn, id)).sort((a, b) => b.id - a.id);
+}
+
+function saveErrorMessage(e: any, identifier: string, fallback: string) {
+  if (e?.code === "23505") {
+    return isIssn(identifier)
+      ? "Edisi majalah ini sudah tercatat. Periksa nomor edisinya."
+      : "ISBN ini sudah dipakai buku lain.";
+  }
+  return e?.message ?? fallback;
 }
 
 function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen, findExisting }: {
@@ -28,13 +37,14 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
   categories: { id: number; name: string }[]; racks: { id: number; name: string }[];
   /** Fetch book details for `initial.isbn` as soon as the form opens. */
   lookupOnOpen?: boolean;
-  /** Another book already using this ISBN, if any. */
-  findExisting?: (isbn13: string) => Book | undefined;
+  /** Other items already using this ISBN / ISSN, newest first. */
+  findExisting?: (id: PublicationId) => Book[];
 }) {
   const fileInputId = `book-cover-${useId().replace(/:/g, "")}`;
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<BookInput>({
     isbn: initial?.isbn ?? "",
+    edition: initial?.edition ?? "",
     title: initial?.title ?? "",
     author: initial?.author ?? "",
     publisher: initial?.publisher ?? "",
@@ -53,12 +63,18 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
   const [lookingUp, setLookingUp] = useState(false);
   const busy = loading || submitting;
 
-  /** Put a scanned ISBN in the form and fill any still-empty fields from Google Books / Open Library. */
-  async function applyIsbn(isbn13: string) {
+  /**
+   * Put a scanned code in the form and fill still-empty fields: books from
+   * Google Books / Open Library; magazines from an issue already in the
+   * collection, else Crossref (journals only).
+   */
+  async function applyId(id: PublicationId) {
     setScanOpen(false);
-    setForm(f => ({ ...f, isbn: isbn13 }));
-    const existing = findExisting?.(isbn13);
-    if (existing) toast(`ISBN ini sudah dipakai “${existing.title}”`, { description: "Periksa lagi sebelum menyimpan agar tidak dobel." });
+    setForm(f => ({ ...f, isbn: id.value }));
+    const existing = findExisting?.(id) ?? [];
+    if (id.kind === "issn") return applyIssn(id.value, existing[0]);
+    if (existing[0]) toast(`ISBN ini sudah dipakai “${existing[0].title}”`, { description: "Periksa lagi sebelum menyimpan agar tidak dobel." });
+    const isbn13 = id.value;
     setLookingUp(true);
     const meta = await lookupIsbn(isbn13);
     setLookingUp(false);
@@ -79,8 +95,37 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
     toast.success(`Data buku terisi dari ${meta.source}`, { description: "Periksa kembali sebelum menyimpan." });
   }
 
+  async function applyIssn(issn: string, previous?: Book) {
+    if (previous) {
+      setForm(f => ({
+        ...f,
+        title: f.title || previous.title,
+        author: f.author || previous.author,
+        publisher: f.publisher || previous.publisher || "",
+        categoryId: f.categoryId ?? previous.categoryId ?? undefined,
+        rackId: f.rackId ?? previous.rackId ?? undefined,
+      }));
+      toast.success(`Edisi baru “${previous.title}”`, {
+        description: previous.edition ? `Edisi terakhir: ${previous.edition}. Isi nomor edisi yang ini.` : "Isi nomor edisi yang ini.",
+      });
+      return;
+    }
+    setLookingUp(true);
+    const meta = await lookupIssn(issn);
+    setLookingUp(false);
+    if (!meta) {
+      toast("Majalah belum dikenal", { description: "ISSN sudah terisi. Lengkapi judul, penerbit, dan nomor edisi." });
+      return;
+    }
+    setForm(f => ({ ...f, title: f.title || meta.title, publisher: f.publisher || meta.publisher || "" }));
+    toast.success(`Data terbitan terisi dari ${meta.source}`, { description: "Lengkapi nomor edisi sebelum menyimpan." });
+  }
+
+  const serial = isIssn(form.isbn);
+
   useEffect(() => {
-    if (lookupOnOpen && initial?.isbn) void applyIsbn(initial.isbn);
+    const id = lookupOnOpen && initial?.isbn ? parsePublicationId(initial.isbn) : null;
+    if (id) void applyId(id);
     // Only on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -125,7 +170,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
     e.preventDefault();
     setSubmitting(true);
     try {
-      await onSubmit(form, coverFile);
+      await onSubmit(serial ? form : { ...form, edition: "" }, coverFile);
     } finally {
       setSubmitting(false);
     }
@@ -136,20 +181,30 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <div>
-        <label htmlFor="book-isbn" className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">ISBN *</label>
+        <label htmlFor="book-isbn" className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">ISBN / ISSN *</label>
         <div className="mt-1 flex gap-2">
-          <input id="book-isbn" value={form.isbn ?? ""} onChange={field("isbn")} required inputMode="numeric"
+          <input id="book-isbn" value={form.isbn ?? ""} onChange={field("isbn")} required
+            placeholder="978… untuk buku, 1234-567X untuk majalah"
             className="w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
           <button type="button" onClick={() => setScanOpen(true)} disabled={lookingUp}
             className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-primary/10 px-3 text-sm font-semibold text-primary hover:bg-primary/15 disabled:opacity-60"
-            aria-label="Pindai barcode ISBN dengan kamera" data-testid="button-scan-isbn-field">
+            aria-label="Pindai barcode ISBN atau ISSN dengan kamera" data-testid="button-scan-isbn-field">
             {lookingUp ? <Loader2 size={16} className="animate-spin" /> : <ScanBarcode size={16} />}
             <span className="hidden sm:inline">{lookingUp ? "Mencari…" : "Pindai"}</span>
           </button>
         </div>
-        {lookingUp && <p className="mt-1 text-[12px] text-muted-foreground" role="status">Mencari data buku dari ISBN…</p>}
+        {lookingUp && <p className="mt-1 text-[12px] text-muted-foreground" role="status">Mencari data terbitan…</p>}
       </div>
-      <IsbnScanner open={scanOpen} onClose={() => setScanOpen(false)} onDetected={(isbn) => void applyIsbn(isbn)} />
+      {serial && (
+        <div>
+          <label htmlFor="book-edition" className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Nomor Edisi *</label>
+          <input id="book-edition" value={form.edition ?? ""} onChange={field("edition")} required maxLength={60}
+            placeholder="mis. No. 12 / Desember 2026"
+            className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
+          <p className="mt-1 text-[12px] text-muted-foreground">Majalah memakai ISSN yang sama di setiap edisi, jadi tiap edisi dicatat terpisah.</p>
+        </div>
+      )}
+      <IsbnScanner open={scanOpen} onClose={() => setScanOpen(false)} onDetected={(id) => void applyId(id)} />
       {(["title", "author"] as const).map(k => (
         <div key={k}>
           <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
@@ -299,15 +354,19 @@ export default function BooksPage() {
     setShowAdd(true);
   }
 
-  /** Scanned from the page header: open the book if we have it, otherwise start adding it. */
-  function handlePageScan(isbn13: string) {
+  /**
+   * Scanned from the page header: open a book we already have, otherwise
+   * start adding it. A magazine always starts a new issue (its ISSN is the
+   * same for every issue), with details copied from the latest one.
+   */
+  function handlePageScan(id: PublicationId) {
     setPageScanOpen(false);
-    const existing = books.find(b => sameIsbn(b.isbn, isbn13));
+    const existing = id.kind === "isbn" ? matching(books, id)[0] : undefined;
     if (existing) {
       setDetailBook(existing);
       toast.success(`Ditemukan: ${existing.title}`);
     } else {
-      openAdd({ isbn: isbn13 });
+      openAdd({ isbn: id.value });
     }
   }
   const [editBook, setEditBook] = useState<Book | null>(null);
@@ -320,7 +379,7 @@ export default function BooksPage() {
 
   const filtered = books.filter(b => {
     const q = search.toLowerCase();
-    const matchSearch = !q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q) || b.isbn.toLowerCase().includes(q);
+    const matchSearch = !q || b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q) || b.isbn.toLowerCase().includes(q) || (b.edition ?? "").toLowerCase().includes(q);
     const matchCat = filterCat === "" || b.categoryId === filterCat;
     const matchStatus = filterStatus === "low-stock"
       ? b.availableStock <= LOW_STOCK_THRESHOLD
@@ -336,7 +395,7 @@ export default function BooksPage() {
       toast.success("Buku berhasil ditambahkan");
       setShowAdd(false);
     } catch (e: any) {
-      toast.error(e?.message ?? "Gagal menambahkan buku");
+      toast.error(saveErrorMessage(e, data.isbn, "Gagal menambahkan buku"));
     }
   }
 
@@ -344,11 +403,17 @@ export default function BooksPage() {
     if (!editBook) return;
     try {
       const coverUrl = coverFile ? await uploadBookCover(coverFile) : data.coverUrl;
-      await updateBook.mutateAsync({ id: editBook.id, data: { ...data, coverUrl } });
+      // Only touch edition when it changed, so book edits work before the edition migration.
+      const { edition, ...rest } = data;
+      const editionChanged = (edition ?? "").trim() !== (editBook.edition ?? "");
+      await updateBook.mutateAsync({
+        id: editBook.id,
+        data: { ...rest, coverUrl, ...(editionChanged ? { edition: edition?.trim() || null } : {}) },
+      });
       toast.success("Buku berhasil diperbarui");
       setEditBook(null);
     } catch (e: any) {
-      toast.error(e?.message ?? "Gagal memperbarui buku");
+      toast.error(saveErrorMessage(e, data.isbn, "Gagal memperbarui buku"));
     }
   }
 
@@ -387,7 +452,7 @@ export default function BooksPage() {
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setPageScanOpen(true)} data-testid="button-scan-isbn"
             className="flex items-center gap-2 rounded-md bg-primary/10 px-4 py-2.5 text-sm font-bold text-primary hover:bg-primary/15">
-            <ScanBarcode size={16} /> Scan ISBN
+            <ScanBarcode size={16} /> Scan Barcode
           </button>
           <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
             onClick={() => openAdd()}
@@ -403,7 +468,7 @@ export default function BooksPage() {
         <div className="relative w-full min-w-0 flex-1 sm:min-w-[200px]">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Cari judul, pengarang, ISBN…"
+            placeholder="Cari judul, pengarang, ISBN, ISSN…"
             className="w-full h-10 pl-9 pr-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
         </div>
         <select value={filterCat} onChange={e => setFilterCat(e.target.value === "" ? "" : Number(e.target.value))}
@@ -464,6 +529,7 @@ export default function BooksPage() {
               </div>
               <div className="p-2.5">
                 <p className="text-xs font-semibold text-foreground line-clamp-2 leading-tight">{book.title}</p>
+                {book.edition && <p className="text-[10px] font-semibold text-primary mt-0.5 truncate">{book.edition}</p>}
                 <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{book.author}</p>
                 {book.categoryName && (
                   <span className="inline-block mt-1.5 text-[9px] font-medium px-1.5 py-0.5 bg-primary/10 text-primary rounded-md">
@@ -483,7 +549,7 @@ export default function BooksPage() {
 
       <AppModal open={showAdd} onClose={() => setShowAdd(false)} title="Tambah Buku" scrollable>
         <BookForm key={addKey} initial={addInitial} lookupOnOpen={Boolean(addInitial?.isbn)}
-          findExisting={(isbn) => books.find(b => sameIsbn(b.isbn, isbn))}
+          findExisting={(id) => matching(books, id)}
           onSubmit={handleCreate} loading={createBook.isPending} categories={categories} racks={racks} />
       </AppModal>
       <IsbnScanner open={pageScanOpen} onClose={() => setPageScanOpen(false)} onDetected={handlePageScan} />
@@ -492,13 +558,13 @@ export default function BooksPage() {
         {editBook && (
           <BookForm
             initial={{
-              isbn: editBook.isbn, title: editBook.title, author: editBook.author,
+              isbn: editBook.isbn, edition: editBook.edition ?? "", title: editBook.title, author: editBook.author,
               publisher: editBook.publisher ?? "", year: editBook.year ?? undefined,
               stock: editBook.stock, description: editBook.description ?? "",
               pages: editBook.pages ?? undefined, coverUrl: editBook.coverUrl ?? "",
               categoryId: editBook.categoryId ?? undefined, rackId: editBook.rackId ?? undefined,
             }}
-            findExisting={(isbn) => books.find(b => b.id !== editBook.id && sameIsbn(b.isbn, isbn))}
+            findExisting={(id) => matching(books, id, editBook.id)}
             onSubmit={handleUpdate}
             loading={updateBook.isPending}
             categories={categories}

@@ -165,6 +165,7 @@ function mapBook(row: any): Book {
     id: row.id,
     bookCode: row.book_code ?? null,
     isbn: row.isbn,
+    edition: row.edition ?? null,
     title: row.title,
     author: row.author,
     publisher: row.publisher,
@@ -342,6 +343,8 @@ export function useCreateBook() {
           cover_url: input.coverUrl ?? null,
           category_id: input.categoryId ?? null,
           rack_id: input.rackId ?? null,
+          // Only sent for serials, so book inserts work before the edition migration.
+          ...(input.edition?.trim() ? { edition: input.edition.trim() } : {}),
         })
         .select()
         .single();
@@ -361,6 +364,7 @@ export function useUpdateBook() {
     mutationFn: async ({ id, data: input }: { id: number; data: BookUpdate }) => {
       const update: Record<string, unknown> = {};
       if (input.isbn !== undefined) update.isbn = input.isbn;
+      if (input.edition !== undefined) update.edition = input.edition?.trim() || null;
       if (input.title !== undefined) update.title = input.title;
       if (input.author !== undefined) update.author = input.author;
       if (input.publisher !== undefined) update.publisher = input.publisher;

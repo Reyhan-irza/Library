@@ -4,6 +4,8 @@ export interface Book {
   id: number;
   bookCode?: string | null;
   isbn: string;
+  /** Issue of a serial (ISSN), e.g. "No. 12 / 2026"; null for books. */
+  edition?: string | null;
   title: string;
   author: string;
   publisher?: string | null;
@@ -22,6 +24,7 @@ export interface Book {
 
 export interface BookInput {
   isbn: string;
+  edition?: string;
   title: string;
   author: string;
   publisher?: string;
@@ -36,6 +39,8 @@ export interface BookInput {
 
 export interface BookUpdate {
   isbn?: string;
+  /** null clears it. */
+  edition?: string | null;
   title?: string;
   author?: string;
   publisher?: string;
