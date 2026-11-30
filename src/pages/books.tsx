@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { motion } from "framer-motion";
-import { Plus, Search, BookOpen, Edit, Trash2, Loader2, ImagePlus, X, UploadCloud, AlertTriangle } from "lucide-react";
+import { Plus, Search, BookOpen, Edit, Trash2, Loader2, ImagePlus, X, UploadCloud, AlertTriangle, ScanBarcode } from "lucide-react";
 import { toast } from "sonner";
 import {
   useListBooks, useCreateBook, useUpdateBook, useDeleteBook,
@@ -15,10 +15,21 @@ import { SkeletonBookCard } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { uploadBookCover, validateBookCover } from "@/lib/book-cover";
+import { lookupIsbn, normalizeIsbn } from "@/lib/isbn";
+import { IsbnScanner } from "@/components/isbn-scanner";
 
-function BookForm({ initial, onSubmit, loading, categories, racks }: {
+/** Same ISBN regardless of hyphens or ISBN-10 vs ISBN-13. */
+function sameIsbn(a: string, isbn13: string) {
+  return (normalizeIsbn(a) ?? a.replace(/[^0-9X]/gi, "")) === isbn13;
+}
+
+function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen, findExisting }: {
   initial?: Partial<BookInput>; onSubmit: (d: BookInput, coverFile?: File) => Promise<void>; loading: boolean;
   categories: { id: number; name: string }[]; racks: { id: number; name: string }[];
+  /** Fetch book details for `initial.isbn` as soon as the form opens. */
+  lookupOnOpen?: boolean;
+  /** Another book already using this ISBN, if any. */
+  findExisting?: (isbn13: string) => Book | undefined;
 }) {
   const fileInputId = `book-cover-${useId().replace(/:/g, "")}`;
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -38,7 +49,41 @@ function BookForm({ initial, onSubmit, loading, categories, racks }: {
   const [coverFile, setCoverFile] = useState<File | undefined>();
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
   const busy = loading || submitting;
+
+  /** Put a scanned ISBN in the form and fill any still-empty fields from Google Books / Open Library. */
+  async function applyIsbn(isbn13: string) {
+    setScanOpen(false);
+    setForm(f => ({ ...f, isbn: isbn13 }));
+    const existing = findExisting?.(isbn13);
+    if (existing) toast(`ISBN ini sudah dipakai “${existing.title}”`, { description: "Periksa lagi sebelum menyimpan agar tidak dobel." });
+    setLookingUp(true);
+    const meta = await lookupIsbn(isbn13);
+    setLookingUp(false);
+    if (!meta) {
+      toast("Data buku tidak ditemukan", { description: "ISBN sudah terisi. Lengkapi judul dan pengarang secara manual." });
+      return;
+    }
+    setForm(f => ({
+      ...f,
+      title: f.title || meta.title,
+      author: f.author || meta.author,
+      publisher: f.publisher || meta.publisher || "",
+      year: f.year ?? meta.year,
+      pages: f.pages ?? meta.pages,
+      description: f.description || meta.description || "",
+      coverUrl: f.coverUrl || meta.coverUrl || "",
+    }));
+    toast.success(`Data buku terisi dari ${meta.source}`, { description: "Periksa kembali sebelum menyimpan." });
+  }
+
+  useEffect(() => {
+    if (lookupOnOpen && initial?.isbn) void applyIsbn(initial.isbn);
+    // Only on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!coverFile) {
@@ -90,10 +135,25 @@ function BookForm({ initial, onSubmit, loading, categories, racks }: {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      {(["isbn", "title", "author"] as const).map(k => (
+      <div>
+        <label htmlFor="book-isbn" className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">ISBN *</label>
+        <div className="mt-1 flex gap-2">
+          <input id="book-isbn" value={form.isbn ?? ""} onChange={field("isbn")} required inputMode="numeric"
+            className="w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
+          <button type="button" onClick={() => setScanOpen(true)} disabled={lookingUp}
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-primary/10 px-3 text-sm font-semibold text-primary hover:bg-primary/15 disabled:opacity-60"
+            aria-label="Pindai barcode ISBN dengan kamera" data-testid="button-scan-isbn-field">
+            {lookingUp ? <Loader2 size={16} className="animate-spin" /> : <ScanBarcode size={16} />}
+            <span className="hidden sm:inline">{lookingUp ? "Mencari…" : "Pindai"}</span>
+          </button>
+        </div>
+        {lookingUp && <p className="mt-1 text-[12px] text-muted-foreground" role="status">Mencari data buku dari ISBN…</p>}
+      </div>
+      <IsbnScanner open={scanOpen} onClose={() => setScanOpen(false)} onDetected={(isbn) => void applyIsbn(isbn)} />
+      {(["title", "author"] as const).map(k => (
         <div key={k}>
           <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
-            {k === "isbn" ? "ISBN *" : k === "title" ? "Judul *" : "Pengarang *"}
+            {k === "title" ? "Judul *" : "Pengarang *"}
           </label>
           <input value={(form as any)[k] ?? ""} onChange={field(k)} required
             className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
@@ -229,6 +289,27 @@ export default function BooksPage() {
   const [filterCat, setFilterCat] = useState<number | "">("");
   const [filterStatus, setFilterStatus] = useState<"" | "available" | "borrowed" | "low-stock">("");
   const [showAdd, setShowAdd] = useState(false);
+  const [addInitial, setAddInitial] = useState<Partial<BookInput> | undefined>();
+  const [addKey, setAddKey] = useState(0);
+  const [pageScanOpen, setPageScanOpen] = useState(false);
+
+  function openAdd(initial?: Partial<BookInput>) {
+    setAddInitial(initial);
+    setAddKey(k => k + 1);
+    setShowAdd(true);
+  }
+
+  /** Scanned from the page header: open the book if we have it, otherwise start adding it. */
+  function handlePageScan(isbn13: string) {
+    setPageScanOpen(false);
+    const existing = books.find(b => sameIsbn(b.isbn, isbn13));
+    if (existing) {
+      setDetailBook(existing);
+      toast.success(`Ditemukan: ${existing.title}`);
+    } else {
+      openAdd({ isbn: isbn13 });
+    }
+  }
   const [editBook, setEditBook] = useState<Book | null>(null);
   const [detailBook, setDetailBook] = useState<Book | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
@@ -303,11 +384,17 @@ export default function BooksPage() {
             )}
           </div>
         </div>
-        <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-          onClick={() => setShowAdd(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary/90 transition-all btn-primary-glow">
-          <Plus size={16} /> Tambah Buku
-        </motion.button>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setPageScanOpen(true)} data-testid="button-scan-isbn"
+            className="flex items-center gap-2 rounded-md bg-primary/10 px-4 py-2.5 text-sm font-bold text-primary hover:bg-primary/15">
+            <ScanBarcode size={16} /> Scan ISBN
+          </button>
+          <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
+            onClick={() => openAdd()}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-md bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary/90 transition-all btn-primary-glow">
+            <Plus size={16} /> Tambah Buku
+          </motion.button>
+        </div>
       </motion.div>
 
       {/* Filters */}
@@ -395,8 +482,11 @@ export default function BooksPage() {
       )}
 
       <AppModal open={showAdd} onClose={() => setShowAdd(false)} title="Tambah Buku" scrollable>
-        <BookForm onSubmit={handleCreate} loading={createBook.isPending} categories={categories} racks={racks} />
+        <BookForm key={addKey} initial={addInitial} lookupOnOpen={Boolean(addInitial?.isbn)}
+          findExisting={(isbn) => books.find(b => sameIsbn(b.isbn, isbn))}
+          onSubmit={handleCreate} loading={createBook.isPending} categories={categories} racks={racks} />
       </AppModal>
+      <IsbnScanner open={pageScanOpen} onClose={() => setPageScanOpen(false)} onDetected={handlePageScan} />
 
       <AppModal open={!!editBook} onClose={() => setEditBook(null)} title="Edit Buku" scrollable>
         {editBook && (
@@ -408,6 +498,7 @@ export default function BooksPage() {
               pages: editBook.pages ?? undefined, coverUrl: editBook.coverUrl ?? "",
               categoryId: editBook.categoryId ?? undefined, rackId: editBook.rackId ?? undefined,
             }}
+            findExisting={(isbn) => books.find(b => b.id !== editBook.id && sameIsbn(b.isbn, isbn))}
             onSubmit={handleUpdate}
             loading={updateBook.isPending}
             categories={categories}
