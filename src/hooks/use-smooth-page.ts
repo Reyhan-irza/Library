@@ -16,24 +16,31 @@ export function createSmoother() {
   });
 }
 
-/** Fade-and-rise for every `[data-reveal]` block inside `scope`. */
+/**
+ * Every `[data-reveal]` block rises, un-tilts and fades in *with the scroll*
+ * (scrubbed, reversible) instead of playing a one-shot "fly in" on a timer.
+ * Blocks in the right-hand column trail slightly, so a row settles left to
+ * right as it comes up rather than all at once.
+ */
 export function revealOnScroll(scope: Element) {
   const items = gsap.utils.toArray<HTMLElement>("[data-reveal]", scope);
-  if (items.length === 0) return;
-  gsap.set(items, { autoAlpha: 0, y: 64 });
-  ScrollTrigger.batch(items, {
-    start: "top 90%",
-    once: true,
-    onEnter: (batch) =>
-      gsap.to(batch, {
+  for (const item of items) {
+    const rect = item.getBoundingClientRect();
+    const rightColumn = rect.left > window.innerWidth * 0.45 && rect.width < window.innerWidth * 0.6;
+    const lag = rightColumn ? 7 : 0;
+    gsap.fromTo(
+      item,
+      { autoAlpha: 0, y: 110, scale: 0.94, rotateX: 9, transformPerspective: 1400, transformOrigin: "50% 0%" },
+      {
         autoAlpha: 1,
         y: 0,
-        duration: 1.15,
-        ease: "power3.out",
-        stagger: 0.09,
-        overwrite: true,
-      }),
-  });
+        scale: 1,
+        rotateX: 0,
+        ease: "power2.out",
+        scrollTrigger: { trigger: item, start: `top ${100 - lag}%`, end: `top ${66 - lag}%`, scrub: 0.8 },
+      },
+    );
+  }
 }
 
 /**

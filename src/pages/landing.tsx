@@ -151,15 +151,17 @@ function Hero() {
       <div className="relative mx-auto mt-16 max-w-[1100px] px-4 pb-24 sm:mt-20 sm:px-8 sm:pb-32 [perspective:1600px]">
         <div data-speed="0.85" className="vx-glow pointer-events-none absolute inset-x-[10%] top-[8%] h-[70%]" aria-hidden="true" />
         <div data-hero-device className="relative" style={{ transformOrigin: "50% 100%" }} role="img" aria-label="Siswa di samping laptop yang menampilkan katalog VIREON">
-          <Person
-            name="student-sitting"
-            eager
-            data-peep
-            className="absolute bottom-[calc(100%-0.6%)] right-[6%] z-10 h-[30%] w-auto sm:h-[34%]"
-          />
-          <div className="vx-laptop-screen">
-            <div className="aspect-[16/10] overflow-hidden rounded-[8px] text-[clamp(7px,1.45vw,16px)]">
-              <LaptopCatalog books={books} isLoading={isLoading} />
+          <div data-laptop-lid className="relative" style={{ transformOrigin: "50% 100%" }}>
+            <Person
+              name="student-sitting"
+              eager
+              data-peep
+              className="absolute bottom-[calc(100%-1%)] right-[6%] z-10 h-[33%] w-auto sm:h-[37%]"
+            />
+            <div className="vx-laptop-screen">
+              <div className="aspect-[16/10] overflow-hidden rounded-[8px] text-[clamp(7px,1.45vw,16px)]">
+                <LaptopCatalog books={books} isLoading={isLoading} />
+              </div>
             </div>
           </div>
           <div className="vx-laptop-base" />
@@ -630,123 +632,125 @@ function FinalCTA() {
 
 function landingChoreography(root: HTMLElement) {
   const q = gsap.utils.selector(root);
+  const hero = q("[data-hero]")[0];
+  const device = q("[data-hero-device]")[0];
+  const lid = q("[data-laptop-lid]")[0];
+  gsap.set(lid, { transformPerspective: 1800 });
 
-  // Hero: lines rise out of a mask, then the copy recedes as the laptop
-  // tilts up into place.
+  // Hero intro (the only timed motion on the page): headline rises out of its
+  // mask, the laptop lid swings most of the way open, people step in.
   gsap
     .timeline({ defaults: { ease: "expo.out" } })
     .from(q("[data-hero-line]"), { yPercent: 110, duration: 1.4, stagger: 0.12 })
     .from(q("[data-hero-intro]"), { autoAlpha: 0, y: 24, duration: 1.1, stagger: 0.08 }, "<0.15")
-    .from(q("[data-hero-device]"), { autoAlpha: 0, y: 120, duration: 1.6 }, "<0.1")
-    .from(q("[data-peep]"), { autoAlpha: 0, y: 40, scale: 0.9, transformOrigin: "50% 100%", duration: 1, stagger: 0.15, ease: "back.out(1.6)" }, "-=0.9");
+    .from(device, { autoAlpha: 0, y: 140, duration: 1.6 }, "<0.1")
+    .fromTo(lid, { rotateX: -100 }, { rotateX: -72, duration: 1.9, ease: "power3.out" }, "<0.25")
+    .from(q("[data-peep]"), { autoAlpha: 0, y: 30, duration: 1.1, stagger: 0.15 }, "-=1.2");
 
-  gsap.from(q("[data-final-peep]"), {
-    y: 50,
-    autoAlpha: 0,
-    scale: 0.85,
-    duration: 0.9,
-    stagger: 0.12,
-    ease: "back.out(1.7)",
-    scrollTrigger: { trigger: q("[data-final]")[0], start: "top 80%", once: true },
-  });
+  // Scrolling finishes opening the lid while the laptop rises to face you…
+  gsap
+    .timeline({ scrollTrigger: { trigger: device, start: "top 92%", end: "center 50%", scrub: 1 } })
+    .fromTo(device, { scale: 0.82, rotateX: 16 }, { scale: 1, rotateX: 0, ease: "none" }, 0)
+    .fromTo(lid, { rotateX: -72 }, { rotateX: 0, ease: "power1.inOut", immediateRender: false }, 0);
 
+  // …the copy drifts back, and as the hero leaves, the laptop keeps
+  // pushing toward you and dims, so the next chapter slides over it.
   gsap.to(q("[data-hero-copy]"), {
-    yPercent: -18,
-    autoAlpha: 0.15,
+    yPercent: -22,
+    autoAlpha: 0.1,
     ease: "none",
-    scrollTrigger: { trigger: q("[data-hero]")[0], start: "top top", end: "45% top", scrub: true },
+    scrollTrigger: { trigger: hero, start: "top top", end: "45% top", scrub: true },
+  });
+  gsap.to(device, {
+    scale: 1.08,
+    yPercent: -6,
+    filter: "brightness(0.75)",
+    ease: "none",
+    scrollTrigger: { trigger: hero, start: "55% top", end: "bottom top", scrub: true },
   });
 
-  gsap.fromTo(
-    q("[data-hero-device]"),
-    { scale: 0.8, rotateX: 22 },
-    {
-      scale: 1,
-      rotateX: 0,
-      ease: "none",
-      scrollTrigger: { trigger: q("[data-hero-device]")[0], start: "top 95%", end: "center 55%", scrub: true },
-    },
-  );
-
-  // Statement: pin the chapter and light the words up one by one.
+  // Statement: pin the chapter; each word lifts and lights up in turn.
   const statementText = q("[data-statement-text]")[0];
   const split = SplitText.create(statementText, { type: "words" });
   gsap
     .timeline({
-      scrollTrigger: {
-        trigger: q("[data-statement]")[0],
-        start: "top top",
-        end: "+=150%",
-        pin: true,
-        scrub: true,
-      },
+      scrollTrigger: { trigger: q("[data-statement]")[0], start: "top top", end: "+=150%", pin: true, scrub: 0.6 },
     })
-    .fromTo(split.words, { opacity: 0.14 }, { opacity: 1, stagger: 0.1, ease: "none" });
+    .fromTo(split.words, { opacity: 0.12, y: 14 }, { opacity: 1, y: 0, stagger: 0.1, ease: "power1.out" });
 
-  // Journey: pinned, scrubbed walkthrough that snaps to each step.
+  // Journey: pinned walkthrough driven continuously by the scroll (no
+  // snapping). Copy wipes up through a mask; inside the phone the screens
+  // push in from the right like real app navigation.
   const journey = q("[data-journey]")[0];
   journey.classList.add("is-pinned");
   const steps = q("[data-step]");
   const screens = q("[data-screen]");
-  gsap.set(steps.slice(1), { autoAlpha: 0, y: 48 });
-  gsap.set(screens.slice(1), { autoAlpha: 0, scale: 0.96 });
+  gsap.set(steps.slice(1), { autoAlpha: 0, yPercent: 40, clipPath: "inset(100% 0% 0% 0%)" });
+  gsap.set(screens.slice(1), { autoAlpha: 1, xPercent: 100 });
 
   const walk = gsap.timeline({
     defaults: { ease: "power2.inOut", duration: 1 },
     scrollTrigger: {
       trigger: journey,
       start: "top top",
-      end: `+=${steps.length * 100}%`,
+      end: `+=${steps.length * 110}%`,
       pin: q("[data-journey-pin]")[0],
-      scrub: 0.6,
-      snap: { snapTo: "labels", duration: { min: 0.2, max: 0.7 }, ease: "power1.inOut" },
+      scrub: 0.9,
     },
   });
-  walk.addLabel("step0").to({}, { duration: 0.6 });
+  walk.to({}, { duration: 0.5 });
   for (let i = 1; i < steps.length; i++) {
     walk
-      .to(steps[i - 1], { autoAlpha: 0, y: -48 })
-      .to(screens[i - 1], { autoAlpha: 0, scale: 1.04 }, "<")
-      .to(steps[i], { autoAlpha: 1, y: 0 }, "<0.25")
-      .to(screens[i], { autoAlpha: 1, scale: 1 }, "<")
-      .addLabel(`step${i}`)
+      .to(steps[i - 1], { autoAlpha: 0, yPercent: -30, clipPath: "inset(0% 0% 100% 0%)" })
+      .to(screens[i - 1], { xPercent: -28, filter: "brightness(0.82)" }, "<")
+      .fromTo(steps[i], { autoAlpha: 1, yPercent: 40, clipPath: "inset(100% 0% 0% 0%)" }, { yPercent: 0, clipPath: "inset(0% 0% 0% 0%)" }, "<0.2")
+      .to(screens[i], { xPercent: 0 }, "<")
       .to({}, { duration: 0.6 });
   }
   walk.fromTo(q("[data-journey-progress]"), { scaleX: 0.08 }, { scaleX: 1, ease: "none", duration: walk.duration() }, 0);
 
   gsap.fromTo(
     q("[data-journey-phone]"),
-    { y: 120, rotate: -8 },
-    { y: 0, rotate: 0, ease: "none", scrollTrigger: { trigger: journey, start: "top bottom", end: "top top", scrub: true } },
+    { y: 160, rotate: -10, rotateY: 18, transformPerspective: 1200 },
+    { y: 0, rotate: 0, rotateY: 0, ease: "none", scrollTrigger: { trigger: journey, start: "top bottom", end: "top top", scrub: 1 } },
   );
 
-  // Shelf drifts sideways with the scroll instead of looping on its own.
+  // Shelf drifts sideways with the scroll.
   gsap.fromTo(
     q("[data-shelf-track]"),
     { xPercent: 0 },
     { xPercent: -30, ease: "none", scrollTrigger: { trigger: q("[data-shelf]")[0], start: "top bottom", end: "bottom top", scrub: true } },
   );
 
-  // Android: the three phones fan out from the center.
+  // Android: the three phones rise and fan out with the scroll.
   const phones = q("[data-phones]")[0];
-  const phoneScroll = { trigger: phones, start: "top 90%", end: "top 30%", scrub: true };
-  gsap.fromTo(q("[data-phone-center]"), { y: 160, scale: 0.9 }, { y: 0, scale: 1, ease: "none", scrollTrigger: phoneScroll });
-  gsap.fromTo(
-    q('[data-phone-side="left"]'),
-    { xPercent: 70, rotate: 0, autoAlpha: 0 },
-    { xPercent: 0, rotate: -6, autoAlpha: 1, ease: "none", scrollTrigger: phoneScroll },
-  );
-  gsap.fromTo(
-    q('[data-phone-side="right"]'),
-    { xPercent: -70, rotate: 0, autoAlpha: 0 },
-    { xPercent: 0, rotate: 6, autoAlpha: 1, ease: "none", scrollTrigger: phoneScroll },
-  );
+  if (phones) {
+    const phoneScroll = { trigger: phones, start: "top 95%", end: "top 25%", scrub: 1 };
+    gsap.fromTo(q("[data-phone-center]"), { y: 220, scale: 0.86 }, { y: 0, scale: 1, ease: "none", scrollTrigger: phoneScroll });
+    gsap.fromTo(
+      q('[data-phone-side="left"]'),
+      { xPercent: 70, y: 120, rotate: 0, autoAlpha: 0 },
+      { xPercent: 0, y: 0, rotate: -7, autoAlpha: 1, ease: "none", scrollTrigger: phoneScroll },
+    );
+    gsap.fromTo(
+      q('[data-phone-side="right"]'),
+      { xPercent: -70, y: 120, rotate: 0, autoAlpha: 0 },
+      { xPercent: 0, y: 0, rotate: 7, autoAlpha: 1, ease: "none", scrollTrigger: phoneScroll },
+    );
+  }
 
-  // Closing headline grows into place.
+  // Closing: headline grows into place, the three people rise one after
+  // another at the pace of the scroll.
+  const final = q("[data-final]")[0];
   gsap.fromTo(
     q("[data-final-title]"),
     { scale: 0.72, autoAlpha: 0.1 },
-    { scale: 1, autoAlpha: 1, ease: "none", scrollTrigger: { trigger: q("[data-final]")[0], start: "top 85%", end: "center 55%", scrub: true } },
+    { scale: 1, autoAlpha: 1, ease: "none", scrollTrigger: { trigger: final, start: "top 85%", end: "center 55%", scrub: 0.8 } },
+  );
+  gsap.fromTo(
+    q("[data-final-peep]"),
+    { y: 90, autoAlpha: 0 },
+    { y: 0, autoAlpha: 1, stagger: 0.25, ease: "power2.out", scrollTrigger: { trigger: final, start: "top 80%", end: "center 60%", scrub: 0.8 } },
   );
 
   return () => {
