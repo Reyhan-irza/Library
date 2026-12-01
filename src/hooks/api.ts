@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
+import { stopStaffPush } from '@/lib/push';
 import { setUser, clearUser, getUser } from '@/lib/auth';
 import { parseLandingStats, type LandingStats } from '@/lib/public-stats';
 import { createMemberPhotoUrls, removeMemberPhoto, uploadMemberPhoto } from '@/lib/member-photo';
@@ -1162,6 +1163,8 @@ export function useLogout() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async () => {
+      // Must run while still signed in, so the token row can be removed.
+      await stopStaffPush();
       await supabase.auth.signOut();
       clearUser();
     },

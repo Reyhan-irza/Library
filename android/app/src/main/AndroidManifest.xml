@@ -33,6 +33,17 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Staff push notifications (Firebase). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_vireon" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/vireon_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="peminjaman" />
     </application>
 
     <!-- Permissions -->
@@ -41,4 +52,6 @@
     <!-- ISBN barcode scanning; the app still installs on devices without a camera. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Android 13+: asked once after a staff member signs in. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

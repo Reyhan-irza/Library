@@ -1,0 +1,4 @@
+# Only function settings live here; the project itself is managed in the dashboard.
+[functions.notify-staff]
+# Called by the database (pg_net) with a shared secret, not a user JWT.
+verify_jwt = false
