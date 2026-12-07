@@ -1,11 +1,16 @@
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X, BookOpen, Building2, Calendar, Hash, FileText,
   BookCopy, Heart, ArrowLeftRight, Star,
-  CheckCircle2, Clock, Layers,
+  CheckCircle2, Clock, Layers, ScanBarcode, Tag, Loader2, Plus,
 } from "lucide-react";
+import { toast } from "sonner";
 import type { Book } from "@/types";
 import { cn } from "@/lib/utils";
+import { useAddBookCopy, useBookCopies, useRemoveBookCopy } from "@/hooks/api";
+import { normalizeCopyBarcode } from "@/lib/isbn";
+import { IsbnScanner } from "@/components/isbn-scanner";
 
 interface BookDetailSheetProps {
   book: Book | null;
@@ -14,6 +19,121 @@ interface BookDetailSheetProps {
   isFavorite: boolean;
   onToggleFavorite: (book: Book) => void;
   onBorrow?: (book: Book) => void;
+  /** Staff only: list and edit the library sticker barcodes of this title. */
+  manageCopies?: boolean;
+}
+
+/** Library sticker barcodes on the physical copies of one title. */
+function CopiesSection({ book }: { book: Book }) {
+  const { data: copies = [], isLoading } = useBookCopies(book.id);
+  const addCopy = useAddBookCopy();
+  const removeCopy = useRemoveBookCopy();
+  const [value, setValue] = useState("");
+  const [scanOpen, setScanOpen] = useState(false);
+
+  async function add(raw: string) {
+    const barcode = normalizeCopyBarcode(raw);
+    if (!barcode) {
+      toast.error("Nomor stiker tidak valid. Pakai huruf, angka, dan - . / saja.");
+      return;
+    }
+    try {
+      await addCopy.mutateAsync({ bookId: book.id, barcode });
+      setValue("");
+      toast.success(`Stiker ${barcode} ditambahkan`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Gagal menambahkan stiker");
+    }
+  }
+
+  async function remove(id: number, barcode: string) {
+    try {
+      await removeCopy.mutateAsync({ id, bookId: book.id });
+      toast.success(`Stiker ${barcode} dihapus`);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Gagal menghapus stiker");
+    }
+  }
+
+  return (
+    <div className="px-5 pb-4 mt-3" data-testid="book-copies">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Stiker Perpustakaan</p>
+        <span className="text-[11px] text-muted-foreground">{copies.length} terdaftar</span>
+      </div>
+      <div className="bg-muted/40 rounded-2xl p-3 space-y-3">
+        {isLoading ? (
+          <Loader2 size={14} className="animate-spin text-muted-foreground" />
+        ) : copies.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            Belum ada stiker. Pindai stiker barcode di buku supaya bisa dicari dan dipinjam lewat scan.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {copies.map((copy) => (
+              <span key={copy.id} className="inline-flex items-center gap-1.5 rounded-lg bg-card px-2 py-1 text-xs font-mono text-foreground border border-border/60">
+                <Tag size={10} className="text-primary/70" />
+                {copy.barcode}
+                <button
+                  type="button"
+                  onClick={() => void remove(copy.id, copy.barcode)}
+                  disabled={removeCopy.isPending}
+                  className="ml-0.5 rounded text-muted-foreground hover:text-rose-500"
+                  aria-label={`Hapus stiker ${copy.barcode}`}
+                >
+                  <X size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add(value);
+          }}
+        >
+          <input
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="Nomor stiker"
+            aria-label="Nomor stiker perpustakaan"
+            className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2 text-sm font-mono outline-none focus:border-primary"
+          />
+          <button
+            type="button"
+            onClick={() => setScanOpen(true)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary"
+            aria-label="Pindai stiker"
+          >
+            <ScanBarcode size={16} />
+          </button>
+          <button
+            type="submit"
+            disabled={!value.trim() || addCopy.isPending}
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50"
+            aria-label="Tambah stiker"
+          >
+            {addCopy.isPending ? <Loader2 size={15} className="animate-spin" /> : <Plus size={16} />}
+          </button>
+        </form>
+      </div>
+      <IsbnScanner
+        open={scanOpen}
+        acceptCopies
+        onClose={() => setScanOpen(false)}
+        onScan={(result) => {
+          setScanOpen(false);
+          if (result.kind !== "copy") {
+            toast.error("Itu barcode ISBN/ISSN. Pindai stiker perpustakaan di buku.");
+            return;
+          }
+          void add(result.value);
+        }}
+      />
+    </div>
+  );
 }
 
 function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string | number | null | undefined }) {
@@ -31,7 +151,7 @@ function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label:
   );
 }
 
-export default function BookDetailSheet({ book, open, onClose, isFavorite, onToggleFavorite, onBorrow }: BookDetailSheetProps) {
+export default function BookDetailSheet({ book, open, onClose, isFavorite, onToggleFavorite, onBorrow, manageCopies }: BookDetailSheetProps) {
   if (!book) return null;
 
   const isAvailable = book.status === "available";
@@ -143,6 +263,8 @@ export default function BookDetailSheet({ book, open, onClose, isFavorite, onTog
                   <InfoRow icon={Star} label="Kategori" value={book.categoryName} />
                 </div>
               </div>
+
+              {manageCopies && <CopiesSection key={book.id} book={book} />}
 
               {book.description && (
                 <div className="px-5 pb-4 mt-3">

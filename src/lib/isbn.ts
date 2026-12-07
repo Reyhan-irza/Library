@@ -244,3 +244,40 @@ export async function lookupIssn(issn: string, timeoutMs = 7000): Promise<IssnMe
     return null;
   }
 }
+
+// ─── Library sticker barcodes (one per physical copy) ───────────────────────
+
+/**
+ * Normalises a library inventory barcode (Code 39 / 128 / ITF / Codabar
+ * sticker): trims, drops Code 39 `*` start/stop marks, upper-cases. Leading
+ * zeros are kept, they are part of the number. Null when it can't be one.
+ */
+export function normalizeCopyBarcode(raw: string): string | null {
+  const value = raw.trim().replace(/^\*+|\*+$/g, "").trim().toUpperCase().replace(/\s+/g, " ");
+  return /^[A-Z0-9][A-Z0-9 ./+$%-]{0,39}$/.test(value) ? value : null;
+}
+
+export type ScanResult =
+  | (PublicationId & {
+      /** Typed digits that also form a valid sticker number (e.g. a 10-digit ISBN-10 look-alike). */
+      copyFallback?: string;
+    })
+  | { kind: "copy"; value: string };
+
+/**
+ * Classifies anything the scanner reads: a book ISBN or magazine ISSN when
+ * the checksum says so, otherwise the library's own sticker barcode.
+ * `fromSticker` is set when the camera saw a sticker symbology (Code 39 etc.),
+ * so digits that happen to pass an ISBN-10 checksum stay a sticker number.
+ */
+export function classifyScan(raw: string, fromSticker = false): ScanResult | null {
+  const copy = normalizeCopyBarcode(raw);
+  if (fromSticker) return copy ? { kind: "copy", value: copy } : null;
+  const id = parsePublicationId(raw);
+  if (id) {
+    // A 13-digit EAN is unambiguous; anything shorter may be a sticker number.
+    const digits = raw.replace(/[^0-9Xx]/g, "");
+    return copy && digits.length < 13 ? { ...id, copyFallback: copy } : id;
+  }
+  return copy ? { kind: "copy", value: copy } : null;
+}

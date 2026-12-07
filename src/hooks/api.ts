@@ -420,6 +420,100 @@ export function useDeleteBook() {
   });
 }
 
+// ── Book copies (library sticker barcodes) ───────────────────────────────
+
+export interface BookCopy {
+  id: number;
+  bookId: number;
+  barcode: string;
+  createdAt: string;
+}
+
+export const getBookCopiesQueryKey = (bookId: number) => ['book-copies', bookId];
+
+const COPIES_MISSING_MESSAGE =
+  'Fitur stiker belum aktif di database. Jalankan migrasi book_copies di Supabase SQL Editor.';
+
+const isMissingCopiesTable = (error: { code?: string; message?: string } | null) =>
+  !!error && (error.code === '42P01' || error.code === 'PGRST205' ||
+    (/book_copies/.test(error.message ?? '') && /exist|schema cache/i.test(error.message ?? '')));
+
+export function useBookCopies(bookId: number | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: getBookCopiesQueryKey(bookId ?? 0),
+    enabled: enabled && !!bookId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('book_copies')
+        .select('id, book_id, barcode, created_at')
+        .eq('book_id', bookId!)
+        .order('barcode');
+      if (isMissingCopiesTable(error)) return [] as BookCopy[];
+      if (error) throw error;
+      return (data ?? []).map((row) => ({
+        id: row.id,
+        bookId: row.book_id,
+        barcode: row.barcode,
+        createdAt: row.created_at,
+      })) as BookCopy[];
+    },
+  });
+}
+
+/** Finds the title a sticker barcode belongs to (book_copies first, then the book's own code). */
+export async function findBookIdByBarcode(barcode: string): Promise<number | null> {
+  const { data, error } = await supabase
+    .from('book_copies')
+    .select('book_id')
+    .eq('barcode', barcode)
+    .maybeSingle();
+  if (error && !isMissingCopiesTable(error)) throw error;
+  if (data) return data.book_id as number;
+  const { data: book, error: bookError } = await supabase
+    .from('books')
+    .select('id')
+    .ilike('book_code', escapeLikePattern(barcode))
+    .maybeSingle();
+  if (bookError) throw bookError;
+  return (book?.id as number | undefined) ?? null;
+}
+
+export function useAddBookCopy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ bookId, barcode }: { bookId: number; barcode: string }) => {
+      const { error } = await supabase.from('book_copies').insert({ book_id: bookId, barcode });
+      if (isMissingCopiesTable(error)) throw new Error(COPIES_MISSING_MESSAGE);
+      if (error?.code === '23505') {
+        const owner = await findBookIdByBarcode(barcode).catch(() => null);
+        throw new Error(
+          owner === bookId
+            ? `Stiker ${barcode} sudah terdaftar di buku ini.`
+            : `Stiker ${barcode} sudah dipakai buku lain.`,
+        );
+      }
+      if (error?.code === '23514') throw new Error('Nomor stiker tidak valid.');
+      if (error) throw error;
+    },
+    onSuccess: (_data, { bookId }) => {
+      qc.invalidateQueries({ queryKey: getBookCopiesQueryKey(bookId) });
+    },
+  });
+}
+
+export function useRemoveBookCopy() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id }: { id: number; bookId: number }) => {
+      const { error } = await supabase.from('book_copies').delete().eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: (_data, { bookId }) => {
+      qc.invalidateQueries({ queryKey: getBookCopiesQueryKey(bookId) });
+    },
+  });
+}
+
 // ── Categories ────────────────────────────────────────────────────────────
 
 export function useListCategories() {
