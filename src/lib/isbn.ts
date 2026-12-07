@@ -100,12 +100,20 @@ export function parseOpenLibrary(payload: unknown, isbn13: string): IsbnMetadata
   };
 }
 
+class HttpError extends Error {
+  status: number;
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
 async function getJson(url: string, timeoutMs: number): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new HttpError(res.status);
     return await res.json();
   } finally {
     clearTimeout(timer);
@@ -113,24 +121,44 @@ async function getJson(url: string, timeoutMs: number): Promise<unknown> {
 }
 
 /**
- * Looks a book up by ISBN-13 in Google Books, then Open Library. Returns null
- * when neither knows it (common for school-printed or older local books).
+ * Google Books without an API key shares one tiny anonymous daily quota with
+ * every other app on the internet, so it usually answers 429. With
+ * VITE_GOOGLE_BOOKS_KEY set (free key, Books API only) the app gets its own.
  */
-export async function lookupIsbn(isbn13: string, timeoutMs = 7000): Promise<IsbnMetadata | null> {
+const GOOGLE_BOOKS_KEY = ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_BOOKS_KEY ?? "").trim();
+
+export interface IsbnLookup {
+  meta: IsbnMetadata | null;
+  /** Google Books refused because of its daily limit, so "not found" is not conclusive. */
+  googleLimited: boolean;
+}
+
+/**
+ * Looks a book up by ISBN-13 in Google Books, then Open Library. `meta` is
+ * null when neither knows it (common for older or school-printed local books).
+ */
+export async function lookupIsbnDetailed(isbn13: string, timeoutMs = 7000): Promise<IsbnLookup> {
+  let googleLimited = false;
   try {
-    const google = parseGoogleBooks(await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}`, timeoutMs));
-    if (google) return google;
-  } catch {
-    // Fall through to Open Library.
+    const key = GOOGLE_BOOKS_KEY ? `&key=${encodeURIComponent(GOOGLE_BOOKS_KEY)}` : "";
+    const google = parseGoogleBooks(await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}${key}`, timeoutMs));
+    if (google) return { meta: google, googleLimited };
+  } catch (error) {
+    googleLimited = error instanceof HttpError && (error.status === 429 || error.status === 403);
   }
   try {
-    return parseOpenLibrary(
+    const meta = parseOpenLibrary(
       await getJson(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn13}&format=json&jscmd=data`, timeoutMs),
       isbn13,
     );
+    return { meta, googleLimited };
   } catch {
-    return null;
+    return { meta: null, googleLimited };
   }
+}
+
+export async function lookupIsbn(isbn13: string, timeoutMs = 7000): Promise<IsbnMetadata | null> {
+  return (await lookupIsbnDetailed(isbn13, timeoutMs)).meta;
 }
 
 // ─── ISSN (magazines, journals, newspapers) ─────────────────────────────────
@@ -215,4 +243,41 @@ export async function lookupIssn(issn: string, timeoutMs = 7000): Promise<IssnMe
   } catch {
     return null;
   }
+}
+
+// ─── Library sticker barcodes (one per physical copy) ───────────────────────
+
+/**
+ * Normalises a library inventory barcode (Code 39 / 128 / ITF / Codabar
+ * sticker): trims, drops Code 39 `*` start/stop marks, upper-cases. Leading
+ * zeros are kept, they are part of the number. Null when it can't be one.
+ */
+export function normalizeCopyBarcode(raw: string): string | null {
+  const value = raw.trim().replace(/^\*+|\*+$/g, "").trim().toUpperCase().replace(/\s+/g, " ");
+  return /^[A-Z0-9][A-Z0-9 ./+$%-]{0,39}$/.test(value) ? value : null;
+}
+
+export type ScanResult =
+  | (PublicationId & {
+      /** Typed digits that also form a valid sticker number (e.g. a 10-digit ISBN-10 look-alike). */
+      copyFallback?: string;
+    })
+  | { kind: "copy"; value: string };
+
+/**
+ * Classifies anything the scanner reads: a book ISBN or magazine ISSN when
+ * the checksum says so, otherwise the library's own sticker barcode.
+ * `fromSticker` is set when the camera saw a sticker symbology (Code 39 etc.),
+ * so digits that happen to pass an ISBN-10 checksum stay a sticker number.
+ */
+export function classifyScan(raw: string, fromSticker = false): ScanResult | null {
+  const copy = normalizeCopyBarcode(raw);
+  if (fromSticker) return copy ? { kind: "copy", value: copy } : null;
+  const id = parsePublicationId(raw);
+  if (id) {
+    // A 13-digit EAN is unambiguous; anything shorter may be a sticker number.
+    const digits = raw.replace(/[^0-9Xx]/g, "");
+    return copy && digits.length < 13 ? { ...id, copyFallback: copy } : id;
+  }
+  return copy ? { kind: "copy", value: copy } : null;
 }

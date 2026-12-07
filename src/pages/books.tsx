@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { Plus, Search, BookOpen, Edit, Trash2, Loader2, ImagePlus, X, UploadCloud, AlertTriangle, ScanBarcode } from "lucide-react";
 import { toast } from "sonner";
 import {
-  useListBooks, useCreateBook, useUpdateBook, useDeleteBook,
+  useListBooks, useCreateBook, useUpdateBook, useDeleteBook, useAddBookCopy,
   useListCategories, useListRacks, useGetFavoriteIds, useAddFavorite, useRemoveFavorite,
 } from "@/hooks/api";
 import type { Book, BookInput } from "@/types";
@@ -15,8 +15,9 @@ import { SkeletonBookCard } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { uploadBookCover, validateBookCover } from "@/lib/book-cover";
-import { isIssn, lookupIsbn, lookupIssn, parsePublicationId, samePublicationId, type PublicationId } from "@/lib/isbn";
+import { isIssn, lookupIsbnDetailed, lookupIssn, parsePublicationId, samePublicationId, type PublicationId, type ScanResult } from "@/lib/isbn";
 import { IsbnScanner } from "@/components/isbn-scanner";
+import LinkCopyDialog, { resolveScannedBook } from "@/components/link-copy-dialog";
 
 /** Newest issue first, so a new issue copies the latest details. */
 function matching(books: Book[], id: PublicationId, exceptId?: number) {
@@ -76,10 +77,14 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
     if (existing[0]) toast(`ISBN ini sudah dipakai “${existing[0].title}”`, { description: "Periksa lagi sebelum menyimpan agar tidak dobel." });
     const isbn13 = id.value;
     setLookingUp(true);
-    const meta = await lookupIsbn(isbn13);
+    const { meta, googleLimited } = await lookupIsbnDetailed(isbn13);
     setLookingUp(false);
     if (!meta) {
-      toast("Data buku tidak ditemukan", { description: "ISBN sudah terisi. Lengkapi judul dan pengarang secara manual." });
+      toast(googleLimited ? "Layanan pencarian buku sedang penuh" : "Data buku tidak ditemukan", {
+        description: googleLimited
+          ? "Barcode terbaca dengan benar dan ISBN sudah terisi. Google Books menolak permintaan karena batas harian; lengkapi data secara manual atau coba lagi nanti."
+          : "Barcode terbaca dengan benar dan ISBN sudah terisi. Buku ini belum ada di Google Books maupun Open Library; lengkapi judul dan pengarang secara manual.",
+      });
       return;
     }
     setForm(f => ({
@@ -347,8 +352,14 @@ export default function BooksPage() {
   const [addInitial, setAddInitial] = useState<Partial<BookInput> | undefined>();
   const [addKey, setAddKey] = useState(0);
   const [pageScanOpen, setPageScanOpen] = useState(false);
+  /** Unknown sticker waiting to be linked to a book. */
+  const [linkBarcode, setLinkBarcode] = useState<string | null>(null);
+  /** Sticker to attach to the book being added. */
+  const [newBookCopy, setNewBookCopy] = useState<string | null>(null);
+  const addCopy = useAddBookCopy();
 
-  function openAdd(initial?: Partial<BookInput>) {
+  function openAdd(initial?: Partial<BookInput>, copyBarcode: string | null = null) {
+    setNewBookCopy(copyBarcode);
     setAddInitial(initial);
     setAddKey(k => k + 1);
     setShowAdd(true);
@@ -358,15 +369,26 @@ export default function BooksPage() {
    * Scanned from the page header: open a book we already have, otherwise
    * start adding it. A magazine always starts a new issue (its ISSN is the
    * same for every issue), with details copied from the latest one.
+   * An unknown library sticker asks which book it belongs to.
    */
-  function handlePageScan(id: PublicationId) {
+  async function handlePageScan(result: ScanResult) {
     setPageScanOpen(false);
-    const existing = id.kind === "isbn" ? matching(books, id)[0] : undefined;
+    let existing: Book | null = null;
+    if (result.kind !== "issn") {
+      try {
+        existing = await resolveScannedBook(result, books);
+      } catch (e: any) {
+        toast.error(e?.message ?? "Gagal mencari stiker");
+        return;
+      }
+    }
     if (existing) {
       setDetailBook(existing);
       toast.success(`Ditemukan: ${existing.title}`);
+    } else if (result.kind === "copy") {
+      setLinkBarcode(result.value);
     } else {
-      openAdd({ isbn: id.value });
+      openAdd({ isbn: result.value });
     }
   }
   const [editBook, setEditBook] = useState<Book | null>(null);
@@ -391,9 +413,20 @@ export default function BooksPage() {
   async function handleCreate(data: BookInput, coverFile?: File) {
     try {
       const coverUrl = coverFile ? await uploadBookCover(coverFile) : data.coverUrl;
-      await createBook.mutateAsync({ ...data, coverUrl });
+      const created = await createBook.mutateAsync({ ...data, coverUrl });
       toast.success("Buku berhasil ditambahkan");
       setShowAdd(false);
+      if (newBookCopy && created?.id) {
+        const barcode = newBookCopy;
+        setNewBookCopy(null);
+        addCopy.mutate(
+          { bookId: created.id, barcode },
+          {
+            onSuccess: () => toast.success(`Stiker ${barcode} ditautkan`),
+            onError: (err: any) => toast.error(err?.message ?? "Stiker gagal ditautkan"),
+          },
+        );
+      }
     } catch (e: any) {
       toast.error(saveErrorMessage(e, data.isbn, "Gagal menambahkan buku"));
     }
@@ -547,12 +580,25 @@ export default function BooksPage() {
         </motion.div>
       )}
 
-      <AppModal open={showAdd} onClose={() => setShowAdd(false)} title="Tambah Buku" scrollable>
+      <AppModal open={showAdd} onClose={() => setShowAdd(false)} title={newBookCopy ? `Tambah Buku · Stiker ${newBookCopy}` : "Tambah Buku"} scrollable>
         <BookForm key={addKey} initial={addInitial} lookupOnOpen={Boolean(addInitial?.isbn)}
           findExisting={(id) => matching(books, id)}
           onSubmit={handleCreate} loading={createBook.isPending} categories={categories} racks={racks} />
       </AppModal>
-      <IsbnScanner open={pageScanOpen} onClose={() => setPageScanOpen(false)} onDetected={handlePageScan} />
+      <IsbnScanner open={pageScanOpen} acceptCopies onClose={() => setPageScanOpen(false)} onScan={(r) => void handlePageScan(r)} />
+      <LinkCopyDialog
+        barcode={linkBarcode}
+        books={books}
+        onClose={() => setLinkBarcode(null)}
+        onLinked={(book) => {
+          setLinkBarcode(null);
+          setDetailBook(book);
+        }}
+        onCreateNew={(barcode) => {
+          setLinkBarcode(null);
+          openAdd(undefined, barcode);
+        }}
+      />
 
       <AppModal open={!!editBook} onClose={() => setEditBook(null)} title="Edit Buku" scrollable>
         {editBook && (
@@ -579,6 +625,7 @@ export default function BooksPage() {
         onClose={() => setDetailBook(null)}
         isFavorite={detailBook ? favoriteIds.includes(detailBook.id) : false}
         onToggleFavorite={handleToggleFavorite}
+        manageCopies
       />
 
       <ConfirmDialog

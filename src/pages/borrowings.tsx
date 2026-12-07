@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Plus, Search, ArrowLeftRight, Loader2, CheckCircle2, Clock,
-  AlertTriangle, XCircle, ClipboardCheck, Inbox, ListChecks, Camera,
+  AlertTriangle, XCircle, ClipboardCheck, Inbox, ListChecks, Camera, ScanBarcode,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -15,7 +15,10 @@ import {
   useRejectBorrowRequest,
   useMarkOverdueBorrowings,
 } from "@/hooks/api";
-import type { BorrowingInput } from "@/types";
+import type { Book, BorrowingInput } from "@/types";
+import type { ScanResult } from "@/lib/isbn";
+import { IsbnScanner } from "@/components/isbn-scanner";
+import LinkCopyDialog, { resolveScannedBook } from "@/components/link-copy-dialog";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { addDays, format } from "date-fns";
@@ -108,6 +111,9 @@ export default function BorrowingsPage() {
     return queueTabs.some(t => t.value === tab) ? (tab as QueueTab) : "pending";
   });
   const [showAdd, setShowAdd] = useState(false);
+  /** Where a scan goes: the page (find / return) or the add form's book field. */
+  const [scanTarget, setScanTarget] = useState<"page" | "form" | null>(null);
+  const [linkBarcode, setLinkBarcode] = useState<{ barcode: string; target: "page" | "form" } | null>(null);
   const [returnId, setReturnId] = useState<number | null>(null);
   const [returnCondition, setReturnCondition] = useState("GOOD");
   const [returnNotes, setReturnNotes] = useState("");
@@ -190,6 +196,51 @@ export default function BorrowingsPage() {
   });
 
   const availableBooks = books.filter((book) => book.status === "available");
+
+  async function handleScan(result: ScanResult, target: "page" | "form") {
+    setScanTarget(null);
+    let book: Book | null;
+    try {
+      book = await resolveScannedBook(result, books);
+    } catch (error: any) {
+      toast.error(error?.message ?? "Gagal mencari buku");
+      return;
+    }
+    if (book) applyScannedBook(book, target);
+    else if (result.kind === "copy") setLinkBarcode({ barcode: result.value, target });
+    else toast.error(`Buku dengan ${result.kind.toUpperCase()} ${result.value} belum ada di koleksi.`);
+  }
+
+  /**
+   * Form: pick the book. Page: a copy that is out on loan is being returned;
+   * otherwise start lending it.
+   */
+  function applyScannedBook(book: Book, target: "page" | "form") {
+    if (target === "page") {
+      const active = borrowings.filter(
+        (borrowing) => borrowing.bookId === book.id && ["borrowed", "overdue"].includes(borrowing.status),
+      );
+      if (active.length === 1) {
+        setReturnId(active[0].id);
+        return;
+      }
+      if (active.length > 1) {
+        setQueueTab("all");
+        setSearch(book.title);
+        toast.info(`${active.length} peminjaman aktif untuk ${book.title}. Pilih yang dikembalikan.`);
+        return;
+      }
+    }
+    if (book.availableStock < 1) {
+      toast.error(`${book.title} sedang tidak tersedia.`);
+      return;
+    }
+    setForm((current) => ({ ...current, bookId: String(book.id) }));
+    setShowAdd(true);
+    toast.success(`Buku dipilih: ${book.title}`);
+  }
+
+  const returning = returnId ? borrowings.find((borrowing) => borrowing.id === returnId) : undefined;
 
   function handleCreate(event: React.FormEvent) {
     event.preventDefault();
@@ -290,6 +341,15 @@ export default function BorrowingsPage() {
           className="flex items-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-sm shadow-primary/20 transition-all hover:bg-primary/90 btn-primary-glow"
         >
           <Plus size={16} /> Input Peminjaman
+        </motion.button>
+        <motion.button
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
+          onClick={() => setScanTarget("page")}
+          data-testid="button-scan-borrowing"
+          className="flex items-center gap-2 rounded-2xl border border-border bg-card px-4 py-2.5 text-sm font-bold text-foreground transition-all hover:bg-muted"
+        >
+          <ScanBarcode size={16} /> Scan Buku
         </motion.button>
       </motion.div>
 
@@ -445,10 +505,20 @@ export default function BorrowingsPage() {
           </div>
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-foreground/70">Buku *</label>
-            <select value={form.bookId} onChange={(event) => setForm((current) => ({ ...current, bookId: event.target.value }))} required className="mt-1 h-10 w-full rounded-xl border border-border bg-background/60 px-3 text-sm transition-colors focus:border-primary focus:outline-none">
-              <option value="">Pilih Buku (tersedia)</option>
-              {availableBooks.map((book) => <option key={book.id} value={book.id}>{book.title} · {book.availableStock} tersedia</option>)}
-            </select>
+            <div className="mt-1 flex gap-2">
+              <select value={form.bookId} onChange={(event) => setForm((current) => ({ ...current, bookId: event.target.value }))} required className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-background/60 px-3 text-sm transition-colors focus:border-primary focus:outline-none">
+                <option value="">Pilih Buku (tersedia)</option>
+                {availableBooks.map((book) => <option key={book.id} value={book.id}>{book.title} · {book.availableStock} tersedia</option>)}
+              </select>
+              <button
+                type="button"
+                onClick={() => setScanTarget("form")}
+                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                aria-label="Pindai stiker atau ISBN buku"
+              >
+                <ScanBarcode size={17} />
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -542,6 +612,14 @@ export default function BorrowingsPage() {
 
       <AppModal open={!!returnId} onClose={() => setReturnId(null)} title="Catat Pengembalian">
         <div className="space-y-4">
+          {returning && (
+            <div className="rounded-xl bg-muted/50 px-3 py-2.5 text-sm" data-testid="return-summary">
+              <p className="font-semibold text-foreground">{returning.bookTitle}</p>
+              <p className="text-xs text-muted-foreground">
+                {returning.memberName} · jatuh tempo {formatDate(returning.dueDate)}
+              </p>
+            </div>
+          )}
           <label className="block">
             <span className="text-xs font-semibold uppercase tracking-wider text-foreground/70">Kondisi Buku *</span>
             <select value={returnCondition} onChange={(event) => setReturnCondition(event.target.value)} className="mt-1 h-10 w-full rounded-xl border border-border bg-background/60 px-3 text-sm focus:border-primary focus:outline-none">
@@ -560,6 +638,23 @@ export default function BorrowingsPage() {
           </button>
         </div>
       </AppModal>
+
+      <IsbnScanner
+        open={scanTarget !== null}
+        acceptCopies
+        onClose={() => setScanTarget(null)}
+        onScan={(result) => void handleScan(result, scanTarget ?? "page")}
+      />
+      <LinkCopyDialog
+        barcode={linkBarcode?.barcode ?? null}
+        books={books}
+        onClose={() => setLinkBarcode(null)}
+        onLinked={(book) => {
+          const target = linkBarcode?.target ?? "page";
+          setLinkBarcode(null);
+          applyScannedBook(book, target);
+        }}
+      />
     </div>
   );
 }

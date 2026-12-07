@@ -113,3 +113,40 @@ test("parses a Crossref journal response", () => {
     { title: "Jurnal Pendidikan", publisher: "Universitas X", source: "Crossref" });
   assert.equal(parseCrossrefJournal({ status: "error" }), null);
 });
+
+test("reports Google's daily limit separately from a book that is not found", async () => {
+  const { lookupIsbnDetailed } = await import("../src/lib/isbn.ts");
+  const realFetch = globalThis.fetch;
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+  try {
+    globalThis.fetch = async (url) =>
+      String(url).includes("googleapis") ? json({ error: { code: 429 } }, 429) : json({});
+    assert.deepEqual(await lookupIsbnDetailed("9789795450085"), { meta: null, googleLimited: true });
+
+    globalThis.fetch = async (url) => (String(url).includes("googleapis") ? json({ totalItems: 0 }) : json({}));
+    assert.deepEqual(await lookupIsbnDetailed("9789795450085"), { meta: null, googleLimited: false });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("library sticker barcodes are kept apart from ISBN/ISSN", async () => {
+  const { classifyScan, normalizeCopyBarcode } = await import("../src/lib/isbn.ts");
+  assert.deepEqual(classifyScan("*0000021570*"), { kind: "copy", value: "0000021570" });
+  assert.deepEqual(classifyScan(" inv-2024/015 "), { kind: "copy", value: "INV-2024/015" });
+  assert.deepEqual(classifyScan("9789795450085"), { kind: "isbn", value: "9789795450085" });
+  assert.deepEqual(classifyScan("9770317847001"), { kind: "issn", value: "0317-8471" });
+  assert.equal(normalizeCopyBarcode("**"), null);
+  assert.equal(normalizeCopyBarcode("buku#1"), null);
+  assert.equal(classifyScan(""), null);
+});
+
+test("classifyScan keeps sticker symbologies as stickers even when digits pass ISBN-10", async () => {
+  const { classifyScan } = await import("../src/lib/isbn.ts");
+  // 0000021571 has a valid ISBN-10 checksum.
+  assert.deepEqual(classifyScan("0000021571", true), { kind: "copy", value: "0000021571" });
+  const typed = classifyScan("0000021571");
+  assert.equal(typed.kind, "isbn");
+  assert.equal(typed.copyFallback, "0000021571");
+  assert.equal(classifyScan("9786020332956").copyFallback, undefined);
+});

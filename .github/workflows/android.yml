@@ -17,6 +17,8 @@ jobs:
       # Public Supabase values baked into the web bundle (same as the Vercel build).
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
       VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      # Optional: own Google Books quota for ISBN lookups (Books API-only key).
+      VITE_GOOGLE_BOOKS_KEY: ${{ secrets.VITE_GOOGLE_BOOKS_KEY }}
       VIREON_VERSION_CODE: ${{ github.run_number }}
       VIREON_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'dev' }}
     steps:

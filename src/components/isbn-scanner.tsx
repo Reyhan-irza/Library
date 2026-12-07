@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Camera, Keyboard, X } from "lucide-react";
-import { parsePublicationId, type PublicationId } from "@/lib/isbn";
+import { classifyScan, parsePublicationId, type PublicationId, type ScanResult } from "@/lib/isbn";
 import { feedback } from "@/lib/feedback";
 
 type Status = "starting" | "scanning" | "denied" | "unavailable";
 
 interface BarcodeDetectorLike {
-  detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>;
+  detect(source: CanvasImageSource): Promise<{ rawValue: string; format?: string }[]>;
 }
 
 /**
@@ -17,14 +17,25 @@ interface BarcodeDetectorLike {
  * and falls back to ZXing, loaded only when the scanner opens. A code must be
  * read twice in a row and pass the ISBN/ISSN checksum before it is accepted.
  */
+/** Retail codes on the cover vs. the library's own inventory stickers. */
+const PUBLICATION_FORMATS = ["ean_13", "upc_a", "ean_8"];
+const STICKER_FORMATS = ["code_39", "code_128", "code_93", "itf", "codabar"];
+
 export function IsbnScanner({
   open,
   onClose,
   onDetected,
+  onScan,
+  acceptCopies = false,
 }: {
   open: boolean;
   onClose: () => void;
-  onDetected: (id: PublicationId) => void;
+  /** Publication mode: only ISBN / ISSN are accepted. */
+  onDetected?: (id: PublicationId) => void;
+  /** With `acceptCopies`: ISBN, ISSN, or a library sticker barcode. */
+  onScan?: (result: ScanResult) => void;
+  /** Also read the library's own sticker barcodes (Code 39/128, ITF, Codabar). */
+  acceptCopies?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [status, setStatus] = useState<Status>("starting");
@@ -32,8 +43,13 @@ export function IsbnScanner({
   const [manualError, setManualError] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   // Keep the latest callback without restarting the camera on every render.
-  const onDetectedRef = useRef(onDetected);
-  onDetectedRef.current = onDetected;
+  const deliver = (result: ScanResult) => {
+    if (acceptCopies) onScan?.(result);
+    else if (result.kind !== "copy") onDetected?.(result);
+  };
+  const deliverRef = useRef(deliver);
+  deliverRef.current = deliver;
+  const read = (raw: string): ScanResult | null => (acceptCopies ? classifyScan(raw) : parsePublicationId(raw));
 
   useEffect(() => {
     if (!open) return;
@@ -46,10 +62,14 @@ export function IsbnScanner({
     setStatus("starting");
     setHint(null);
 
-    function accept(raw: string) {
-      const id = parsePublicationId(raw);
+    function accept(raw: string, sticker: boolean) {
+      const id = acceptCopies ? classifyScan(raw, sticker) : parsePublicationId(raw);
       if (!id) {
-        setHint("Bukan barcode buku/majalah. Cari barcode berawalan 978/979 (buku) atau 977 (majalah).");
+        setHint(
+          acceptCopies
+            ? "Barcode belum terbaca jelas. Dekatkan dan tahan sebentar."
+            : "Bukan barcode buku/majalah. Cari barcode berawalan 978/979 (buku) atau 977 (majalah).",
+        );
         last = "";
         return;
       }
@@ -60,7 +80,7 @@ export function IsbnScanner({
       if (cancelled) return;
       cancelled = true;
       feedback("success");
-      onDetectedRef.current(id);
+      deliverRef.current(id);
     }
 
     async function start() {
@@ -85,15 +105,16 @@ export function IsbnScanner({
 
       const Native = (window as unknown as { BarcodeDetector?: { new (o: { formats: string[] }): BarcodeDetectorLike; getSupportedFormats(): Promise<string[]> } }).BarcodeDetector;
       const formats: string[] = Native ? await Native.getSupportedFormats().catch(() => []) : [];
-      const nativeOk = formats.includes("ean_13");
+      const nativeOk = formats.includes("ean_13") && (!acceptCopies || formats.includes("code_39"));
 
       if (Native && nativeOk) {
-        const detector = new Native({ formats: ["ean_13", "upc_a", "ean_8"] });
+        const wanted = acceptCopies ? [...PUBLICATION_FORMATS, ...STICKER_FORMATS] : PUBLICATION_FORMATS;
+        const detector = new Native({ formats: wanted.filter((f) => formats.includes(f)) });
         const tick = async () => {
           if (cancelled) return;
           try {
             const codes = await detector.detect(video);
-            if (codes[0]) accept(codes[0].rawValue);
+            if (codes[0]) accept(codes[0].rawValue, STICKER_FORMATS.includes(codes[0].format ?? ""));
           } catch {
             // A frame can fail while the camera warms up; keep scanning.
           }
@@ -108,12 +129,24 @@ export function IsbnScanner({
         import("@zxing/library"),
       ]);
       if (cancelled) return;
+      const stickerFormats = [
+        BarcodeFormat.CODE_39,
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_93,
+        BarcodeFormat.ITF,
+        BarcodeFormat.CODABAR,
+      ];
       const hints = new Map();
-      hints.set(DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.UPC_A, BarcodeFormat.EAN_8]);
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+        BarcodeFormat.EAN_13,
+        BarcodeFormat.UPC_A,
+        BarcodeFormat.EAN_8,
+        ...(acceptCopies ? stickerFormats : []),
+      ]);
       hints.set(DecodeHintType.TRY_HARDER, true);
       const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 120 });
       const controls = await reader.decodeFromVideoElement(video, (result) => {
-        if (result) accept(result.getText());
+        if (result) accept(result.getText(), stickerFormats.includes(result.getBarcodeFormat()));
       });
       stopZxing = () => controls.stop();
       if (cancelled) stopZxing();
@@ -126,18 +159,20 @@ export function IsbnScanner({
       stopZxing?.();
       stream?.getTracks().forEach((t) => t.stop());
     };
+    // acceptCopies is fixed per scanner instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   function submitManual(e: React.FormEvent) {
     e.preventDefault();
-    const id = parsePublicationId(manual);
+    const id = read(manual);
     if (!id) {
       setManualError(true);
       feedback("error");
       return;
     }
     feedback("success");
-    onDetected(id);
+    deliver(id);
   }
 
   return (
@@ -150,7 +185,7 @@ export function IsbnScanner({
           exit={{ opacity: 0 }}
           role="dialog"
           aria-modal="true"
-          aria-label="Pindai barcode ISBN atau ISSN"
+          aria-label={acceptCopies ? "Pindai barcode buku atau stiker perpustakaan" : "Pindai barcode ISBN atau ISSN"}
           data-testid="isbn-scanner"
         >
           <video ref={videoRef} className="absolute inset-0 h-full w-full object-cover" playsInline muted />
@@ -170,7 +205,7 @@ export function IsbnScanner({
           </div>
 
           <div className="relative flex items-center justify-between px-4" style={{ paddingTop: "max(env(safe-area-inset-top), 16px)" }}>
-            <p className="text-[17px] font-semibold">Pindai Barcode</p>
+            <p className="text-[17px] font-semibold">{acceptCopies ? "Pindai Buku" : "Pindai Barcode"}</p>
             <button
               type="button"
               onClick={onClose}
@@ -184,7 +219,7 @@ export function IsbnScanner({
           <div className="relative mt-auto px-4" style={{ paddingBottom: "max(env(safe-area-inset-bottom), 20px)" }}>
             <p className="mb-3 text-center text-[15px] text-white/85" aria-live="polite">
               {status === "starting" && "Menyalakan kamera…"}
-              {status === "scanning" && (hint ?? "Arahkan ke barcode di sampul buku atau majalah")}
+              {status === "scanning" && (hint ?? (acceptCopies ? "Arahkan ke stiker perpustakaan atau barcode ISBN" : "Arahkan ke barcode di sampul buku atau majalah"))}
               {status === "denied" && "Akses kamera ditolak. Izinkan kamera di pengaturan, atau ketik ISBN/ISSN di bawah."}
               {status === "unavailable" && "Kamera tidak tersedia di perangkat ini. Ketik ISBN/ISSN di bawah."}
             </p>
@@ -196,8 +231,8 @@ export function IsbnScanner({
                   setManual(e.target.value);
                   setManualError(false);
                 }}
-                placeholder="Atau ketik ISBN / ISSN"
-                aria-label="Ketik ISBN atau ISSN"
+                placeholder={acceptCopies ? "Atau ketik nomor stiker / ISBN" : "Atau ketik ISBN / ISSN"}
+                aria-label={acceptCopies ? "Ketik nomor stiker atau ISBN" : "Ketik ISBN atau ISSN"}
                 aria-invalid={manualError || undefined}
                 className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-white placeholder:text-white/50 focus:outline-none"
                 // Workspace styles paint inputs as cards; this one sits on glass.
@@ -207,7 +242,7 @@ export function IsbnScanner({
                 Pakai
               </button>
             </form>
-            {manualError && <p className="mt-2 text-center text-[13px] text-[#ff8a80]">ISBN/ISSN tidak valid. Periksa lagi angkanya.</p>}
+            {manualError && <p className="mt-2 text-center text-[13px] text-[#ff8a80]">{acceptCopies ? "Nomor tidak valid. Pakai huruf, angka, dan - . / saja." : "ISBN/ISSN tidak valid. Periksa lagi angkanya."}</p>}
             {status === "unavailable" || status === "denied" ? null : (
               <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-white/50">
                 <Camera size={13} aria-hidden="true" /> Gambar kamera tidak disimpan atau dikirim ke mana pun
