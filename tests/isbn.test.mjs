@@ -113,3 +113,19 @@ test("parses a Crossref journal response", () => {
     { title: "Jurnal Pendidikan", publisher: "Universitas X", source: "Crossref" });
   assert.equal(parseCrossrefJournal({ status: "error" }), null);
 });
+
+test("reports Google's daily limit separately from a book that is not found", async () => {
+  const { lookupIsbnDetailed } = await import("../src/lib/isbn.ts");
+  const realFetch = globalThis.fetch;
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+  try {
+    globalThis.fetch = async (url) =>
+      String(url).includes("googleapis") ? json({ error: { code: 429 } }, 429) : json({});
+    assert.deepEqual(await lookupIsbnDetailed("9789795450085"), { meta: null, googleLimited: true });
+
+    globalThis.fetch = async (url) => (String(url).includes("googleapis") ? json({ totalItems: 0 }) : json({}));
+    assert.deepEqual(await lookupIsbnDetailed("9789795450085"), { meta: null, googleLimited: false });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

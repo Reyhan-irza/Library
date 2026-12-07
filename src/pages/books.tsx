@@ -15,7 +15,7 @@ import { SkeletonBookCard } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
 import { uploadBookCover, validateBookCover } from "@/lib/book-cover";
-import { isIssn, lookupIsbn, lookupIssn, parsePublicationId, samePublicationId, type PublicationId } from "@/lib/isbn";
+import { isIssn, lookupIsbnDetailed, lookupIssn, parsePublicationId, samePublicationId, type PublicationId } from "@/lib/isbn";
 import { IsbnScanner } from "@/components/isbn-scanner";
 
 /** Newest issue first, so a new issue copies the latest details. */
@@ -76,10 +76,14 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
     if (existing[0]) toast(`ISBN ini sudah dipakai “${existing[0].title}”`, { description: "Periksa lagi sebelum menyimpan agar tidak dobel." });
     const isbn13 = id.value;
     setLookingUp(true);
-    const meta = await lookupIsbn(isbn13);
+    const { meta, googleLimited } = await lookupIsbnDetailed(isbn13);
     setLookingUp(false);
     if (!meta) {
-      toast("Data buku tidak ditemukan", { description: "ISBN sudah terisi. Lengkapi judul dan pengarang secara manual." });
+      toast(googleLimited ? "Layanan pencarian buku sedang penuh" : "Data buku tidak ditemukan", {
+        description: googleLimited
+          ? "Barcode terbaca dengan benar dan ISBN sudah terisi. Google Books menolak permintaan karena batas harian; lengkapi data secara manual atau coba lagi nanti."
+          : "Barcode terbaca dengan benar dan ISBN sudah terisi. Buku ini belum ada di Google Books maupun Open Library; lengkapi judul dan pengarang secara manual.",
+      });
       return;
     }
     setForm(f => ({
