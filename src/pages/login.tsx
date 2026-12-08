@@ -189,7 +189,7 @@ export default function LoginPage() {
         <motion.div {...fadeUp(0, reduced)} className="text-center lg:text-left">
           <p className="vx-eyebrow text-[15px] sm:text-[17px]">Ruang kerja staf</p>
           <h1 className="mt-2 text-[2.25rem] font-bold leading-[1.04] tracking-[-0.04em] text-[#1d1d1f] sm:text-[3rem] lg:text-[4.25rem]">
-            Masuk ke <span className="vx-gradient-text -mb-[0.12em] block pb-[0.12em]">ruang kerja.</span>
+            Masuk ke <span className="vx-gradient-text block">ruang kerja.</span>
           </h1>
           <p className="mx-auto mt-3 max-w-[36ch] text-[16px] leading-[1.45] text-[#6e6e73] sm:text-[18px] lg:mx-0 lg:mt-5 lg:text-[21px]">
             Kelola koleksi, anggota, dan peminjaman dari satu tempat.

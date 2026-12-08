@@ -100,6 +100,9 @@ body:has(.vx)::before {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  /* Paint the gradient below the baseline too, so g/j/p/y keep their tails. */
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
 }
 
 .vx-dark .vx-gradient-text {
