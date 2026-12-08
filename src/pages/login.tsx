@@ -1,35 +1,22 @@
-import { isNativeApp } from "@/lib/native";
 /**
- * VIREON — Login Page (Phase 1 Premium Redesign)
+ * VIREON — staff login.
  *
- * Desktop: form panel (left) + immersive visual panel (right).
- * Mobile: independent layout — compact header + full-width form.
- * Auth logic unchanged — Supabase signInWithPassword via useLogin().
+ * Same visual language as the public landing page (soft aurora, large
+ * display type, one green accent). The book mascot sits on the sign-in card
+ * and reacts to what is being typed. One layout that reflows: copy beside
+ * the card on desktop, above it on phones.
+ * Auth logic: Supabase signInWithPassword via useLogin().
  */
+import { isNativeApp } from "@/lib/native";
 
 import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
-import { motion, AnimatePresence, useReducedMotion, useScroll, useTransform, type Transition } from "framer-motion";
-import {
-  Eye,
-  EyeOff,
-  Loader2,
-  ArrowRight,
-  ChevronLeft,
-  BookOpen,
-  Users,
-  BarChart3,
-  ShieldCheck,
-  AlertCircle,
-  Clock,
-  Mail,
-  KeyRound,
-  CheckCircle2,
-} from "lucide-react";
-import VIREON_LOGO, { VIREON_WORDMARK } from "@/assets/logo";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { Eye, EyeOff, Loader2, ArrowRight, ChevronLeft, AlertCircle, Mail, KeyRound, CheckCircle2 } from "lucide-react";
+import VIREON_LOGO from "@/assets/logo";
 import { useLogin, useLandingStats } from "@/hooks/api";
-import DashboardPreview from "@/components/dashboard-preview";
 import { PrivacyBook, type PrivacyBookState } from "@/components/login-illustration";
+import "./landing.css";
 
 // ── Animation helpers ────────────────────────────────────────────────────────
 
@@ -50,20 +37,6 @@ function fadeUp(delay = 0, reduced = false) {
   } as const;
 }
 
-const getAssetUrl = (path: string) => {
-  const base = import.meta.env.BASE_URL || "/";
-  return `${base.endsWith("/") ? base.slice(0, -1) : base}${path}`;
-};
-
-// ── Feature list for the visual panel ────────────────────────────────────────
-
-const PANEL_FEATURES = [
-  { icon: BookOpen, text: "Kelola ribuan koleksi buku" },
-  { icon: Users, text: "Manajemen anggota & peminjaman" },
-  { icon: BarChart3, text: "Laporan dan statistik real-time" },
-  { icon: ShieldCheck, text: "Data aman & terenkripsi" },
-] as const;
-
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export default function LoginPage() {
@@ -77,10 +50,8 @@ export default function LoginPage() {
   const emailInputRef = useRef<HTMLInputElement>(null);
 
   const login = useLogin();
-  const { data: stats, isLoading: statsLoading } = useLandingStats();
+  const { data: stats } = useLandingStats();
   const reduced = useReducedMotion() ?? true;
-  const { scrollYProgress } = useScroll();
-  const visualY = useTransform(scrollYProgress, [0, 1], ["0%", "7%"]);
 
   // Force light mode — login page is always light
   useEffect(() => {
@@ -148,10 +119,14 @@ export default function LoginPage() {
       {
         onSuccess: () => navigate("/dashboard"),
         onError: (err: unknown) => {
-          const msg =
-            err instanceof Error
-              ? err.message
-              : "Email atau password tidak valid";
+          const raw = err instanceof Error ? err.message : "";
+          const msg = /invalid login credentials/i.test(raw) || !raw
+            ? "Email atau password salah."
+            : /email not confirmed/i.test(raw)
+              ? "Email belum dikonfirmasi. Hubungi admin."
+              : /failed to fetch|network/i.test(raw)
+                ? "Tidak bisa terhubung. Periksa koneksi internet."
+                : raw;
           setAuthError(msg);
         },
       }
@@ -168,248 +143,102 @@ export default function LoginPage() {
   const typingProgress = formState === "email" ? emailCaretProgress : passwordTypingProgress;
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const accessStatus = authError
-    ? "Periksa kembali data masuk"
+    ? "Periksa lagi email dan password-nya."
     : login.isPending
-      ? "Memverifikasi akses..."
-      : formState === "email"
-        ? "Identitas email sedang diisi"
-        : formState === "password-visible"
-          ? "Tampilan password sedang aktif"
-          : formState === "password-hidden"
-            ? "Password tersimpan dengan aman"
-            : "Siap membuka ruang kerja";
-  const accessStage = formState === "password-hidden" || formState === "password-visible" || login.isPending ? 2 : 1;
+      ? "Memverifikasi akses…"
+      : formState === "password-visible"
+        ? "Password sedang ditampilkan."
+        : "Masuk dengan akun staf perpustakaan.";
+
+  const inputClass =
+    "peer h-12 w-full rounded-2xl border border-transparent bg-[#f2f2f4] pl-11 text-[15px] text-[#1d1d1f] placeholder:text-[#a1a1a6] transition-[background-color,border-color,box-shadow] duration-150 focus:border-[#0a8a63]/45 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0a8a63]/10 aria-[invalid=true]:border-rose-300";
+  const iconClass =
+    "pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#a1a1a6] transition-colors duration-150 peer-focus:text-[#0a8a63]";
+  const numberFormat = new Intl.NumberFormat("id-ID");
+  const statItems = stats
+    ? [
+        { value: stats.totalBooks, label: "Judul koleksi" },
+        { value: stats.totalMembers, label: "Anggota" },
+        { value: stats.totalBorrowings, label: "Peminjaman tercatat" },
+      ]
+    : null;
 
   return (
-    <div
-      className="min-h-[100dvh] flex flex-col lg:flex-row bg-[#f4f1e9] overflow-hidden"
-      role="main"
-    >
-      {/* ══════════════════════════════════════════════════════════════════════
-          LEFT — Form Panel
-          ══════════════════════════════════════════════════════════════════════ */}
-      <div
-        className="relative z-10 flex flex-1 flex-col overflow-hidden border-r border-[#d9d4c8] bg-[#f4f1e9] lg:w-[480px] lg:max-w-[480px] lg:flex-none"
-        style={{
-          backgroundImage:
-            "radial-gradient(ellipse 85% 35% at 18% 8%, hsl(161 52% 44% / 0.08) 0%, transparent 72%), radial-gradient(ellipse 70% 45% at 100% 65%, hsl(194 56% 66% / 0.07) 0%, transparent 70%), linear-gradient(145deg, #fafcf9 0%, #f6faf7 100%)",
-        }}
-      >
+    <main className="vx vx-aurora flex min-h-[100dvh] flex-col bg-white">
+      {/* ── Top bar ─────────────────────────────────────────────────────── */}
+      <header className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between px-5 sm:px-8">
+        <Link
+          href="/"
+          className={`${isNativeApp ? "invisible" : "inline-flex"} group items-center gap-1 rounded-full py-2 pr-2 text-[14px] text-[#424245] transition-colors hover:text-[#1d1d1f]`}
+          aria-label="Kembali ke halaman beranda"
+          aria-hidden={isNativeApp || undefined}
+          tabIndex={isNativeApp ? -1 : undefined}
+        >
+          <ChevronLeft className="h-4 w-4 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+          Beranda
+        </Link>
+        <div className="flex items-center gap-2">
+          <img src={VIREON_LOGO} alt="" className="h-7 w-7 rounded-[8px]" loading="eager" decoding="sync" />
+          <span className="text-[15px] font-semibold tracking-[0.02em] text-[#1d1d1f]">VIREON</span>
+        </div>
+      </header>
 
-        {/* Rich textural background for form panel */}
-        <div
-          className="absolute inset-0 pointer-events-none opacity-[0.02]"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle, hsl(161 52% 30% / 0.5) 1px, transparent 1px), linear-gradient(135deg, transparent 0 48%, hsl(161 52% 30% / 0.18) 49% 50%, transparent 51%)",
-            backgroundSize: "22px 22px, 44px 44px",
-          }}
-          aria-hidden="true"
-        />
+      {/* ── Content ─────────────────────────────────────────────────────── */}
+      <div className="mx-auto grid w-full max-w-[1120px] flex-1 items-center gap-6 px-5 pb-10 pt-4 sm:px-8 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-20 lg:pb-16">
+        {/* Copy */}
+        <motion.div {...fadeUp(0, reduced)} className="text-center lg:text-left">
+          <p className="vx-eyebrow text-[15px] sm:text-[17px]">Ruang kerja staf</p>
+          <h1 className="mt-2 text-[2.25rem] font-bold leading-[1.04] tracking-[-0.04em] text-[#1d1d1f] sm:text-[3rem] lg:text-[4.25rem]">
+            Masuk ke <span className="vx-gradient-text block">ruang kerja.</span>
+          </h1>
+          <p className="mx-auto mt-3 max-w-[36ch] text-[16px] leading-[1.45] text-[#6e6e73] sm:text-[18px] lg:mx-0 lg:mt-5 lg:text-[21px]">
+            Kelola koleksi, anggota, dan peminjaman dari satu tempat.
+          </p>
+          {statItems && (
+            <dl className="mt-12 hidden max-w-[520px] grid-cols-3 divide-x divide-black/[0.08] lg:grid">
+              {statItems.map((item) => (
+                <div key={item.label} className="pl-6 first:pl-0">
+                  <dd className="text-[30px] font-semibold tracking-[-0.03em] text-[#1d1d1f]">
+                    {numberFormat.format(item.value)}
+                  </dd>
+                  <dt className="mt-0.5 text-[13px] text-[#6e6e73]">{item.label}</dt>
+                </div>
+              ))}
+            </dl>
+          )}
+        </motion.div>
 
-        {/* Ambient top glow */}
-        <div
-          className="absolute inset-0 pointer-events-none mix-blend-multiply"
-          style={{
-            background:
-              "radial-gradient(ellipse 100% 40% at 50% -5%, hsl(161 52% 40% / 0.08) 0%, transparent 65%)",
-          }}
-          aria-hidden="true"
-        />
-
-        {/* Soft spatial shapes keep the form panel from feeling flat,
-            especially on mobile where the visual panel is hidden. */}
-        <div
-          className="pointer-events-none absolute -left-28 top-[13%] h-72 w-72 rounded-full bg-emerald-200/20 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -right-36 top-[42%] h-80 w-80 rounded-full border border-emerald-900/[0.055]"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -right-20 top-[48%] h-48 w-48 rounded-full border border-emerald-900/[0.045]"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute bottom-16 left-8 h-24 w-44 rounded-full bg-sky-100/30 blur-3xl"
-          aria-hidden="true"
-        />
-
-        {/* ── Top bar ───────────────────────────────────────────────────────── */}
-        <div className="relative flex items-center justify-between px-6 sm:px-8 lg:px-10 pt-6 pb-2">
-          <Link
-            href="/"
-            className={`${isNativeApp ? "invisible" : "inline-flex"} items-center gap-1.5 text-[12.5px] font-medium text-slate-400 hover:text-slate-700 transition-colors duration-150 group`}
-            aria-label="Kembali ke halaman beranda"
-            aria-hidden={isNativeApp || undefined}
-            tabIndex={isNativeApp ? -1 : undefined}
-          >
-            <ChevronLeft
-              className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform duration-150"
-              aria-hidden="true"
-            />
-            Beranda
-          </Link>
-
-          {/* VIREON mark — mobile only (right side of header) */}
-          <div className="flex items-center lg:hidden">
-            <img
-              src={VIREON_WORDMARK}
-              alt="VIREON Library"
-              className="block w-[112px] h-auto object-contain"
-              style={{ filter: "none" }}
-              loading="eager"
-              decoding="sync"
+        {/* Card with the mascot perched on top */}
+        <motion.div {...fadeUp(0.08, reduced)} className="relative mx-auto mt-2 w-full max-w-[440px] pt-[84px] lg:mt-0">
+          <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2">
+            <PrivacyBook
+              state={formState}
+              typingProgress={typingProgress}
+              hasError={Boolean(authError)}
+              isSubmitting={login.isPending}
             />
           </div>
-        </div>
 
-        {/* ── Form content ──────────────────────────────────────────────────── */}
-        <div className="flex-1 flex flex-col justify-center px-6 sm:px-8 lg:px-10 py-6 lg:py-10 relative">
-          <div className="absolute -right-20 top-1/2 hidden h-64 w-64 -translate-y-1/2 rounded-full border border-emerald-900/[0.06] lg:block" aria-hidden="true" />
-          <div className="absolute -right-8 top-1/2 hidden h-40 w-40 -translate-y-1/2 rounded-full border border-emerald-900/[0.06] lg:block" aria-hidden="true" />
-
-           <div className="w-full max-w-[360px] mx-auto lg:mx-0 lg:max-w-[400px] lg:bg-[#faf8f2] lg:border lg:border-[#d9d4c8] lg:p-9 relative">
-
-            {/* Desktop form top edge decorative highlight */}
-             <div className="hidden lg:block absolute top-0 inset-x-0 h-1 bg-[#2f5b4d] opacity-80" />
-            <div className="absolute right-6 top-6 hidden text-[8px] font-bold uppercase tracking-[0.24em] text-slate-300 lg:block" aria-hidden="true">
-              Access / 01
+          <div className="relative rounded-[30px] border border-white/70 bg-white/80 px-6 pb-7 pt-[60px] shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_30px_70px_-28px_rgba(6,60,42,0.35),0_8px_24px_-12px_rgba(0,0,0,0.12)] backdrop-blur-2xl sm:px-9 sm:pb-9">
+            <div className="text-center">
+              <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Selamat datang kembali</h2>
+              <motion.p
+                key={accessStatus}
+                initial={reduced ? false : { opacity: 0, y: 3 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`mt-1 text-[14px] ${authError ? "text-rose-600" : "text-[#6e6e73]"}`}
+                aria-live="polite"
+              >
+                {accessStatus}
+              </motion.p>
             </div>
 
-            {/* VIREON wordmark — desktop only */}
-            <motion.div
-              {...fadeUp(0, reduced)}
-              className="hidden lg:flex items-center mb-10"
-            >
-              <img
-                src={VIREON_WORDMARK}
-                alt="VIREON Library"
-                className="block w-[164px] h-auto object-contain"
-                style={{ filter: "none" }}
-                loading="eager"
-                decoding="sync"
-              />
-            </motion.div>
-
-            {/* Heading group with Privacy Mascot */}
-            <motion.div {...fadeUp(0.04, reduced)} className="mb-7">
-              <div className="flex justify-between items-start mb-2">
-                <div
-                   className="inline-flex items-center gap-2 px-3 py-1.5 border border-[#b9cbbb] text-[11px] font-semibold mt-2"
-                  style={{
-                    background: "hsl(161 52% 40% / 0.07)",
-                    border: "1px solid hsl(161 52% 40% / 0.18)",
-                    color: "hsl(161 52% 30%)",
-                  }}
-                >
-                  <span
-                    className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                    style={{ background: "hsl(161 52% 44%)" }}
-                    aria-hidden="true"
-                  />
-                  Buka ruang bacaanmu
-                </div>
-
-                <div className="relative mr-2 shrink-0 -mt-2 sm:mr-0 lg:mt-0">
-                  <div
-                    className="pointer-events-none absolute -inset-3 rounded-full bg-emerald-100/55 blur-xl"
-                    aria-hidden="true"
-                  />
-                  <div
-                    className="pointer-events-none absolute right-2 top-1 h-16 w-16 rounded-full border border-emerald-700/[0.10]"
-                    aria-hidden="true"
-                  />
-                  <PrivacyBook
-                    state={formState}
-                    typingProgress={typingProgress}
-                    hasError={Boolean(authError)}
-                    isSubmitting={login.isPending}
-                    className="relative z-10"
-                  />
-                </div>
-              </div>
-
-              <h1 className="text-[1.875rem] sm:text-[2.125rem] font-extrabold text-slate-900 tracking-[-0.025em] leading-[1.08] mb-3 mt-2 sm:mt-0">
-                Selamat datang
-                <br />
-                kembali
-              </h1>
-              <p className="text-[13.5px] text-slate-500 leading-relaxed">
-                Masuk untuk mengatur koleksi, melihat aktivitas, dan menjaga
-                perjalanan membaca tetap rapi.
-              </p>
-            </motion.div>
-
-            {/* Small interaction rail makes the form feel like an active access
-                flow instead of a static white card. */}
-            <motion.div
-              layout
-              {...fadeUp(0.07, reduced)}
-              className="relative mb-5 flex items-center gap-3 overflow-hidden border-y border-emerald-900/[0.12] bg-emerald-50/35 px-3.5 py-2.5"
-              aria-live="polite"
-            >
-              <motion.div
-                className="absolute inset-x-0 top-0 h-[2px] origin-left bg-gradient-to-r from-emerald-300 via-emerald-500 to-sky-300"
-                animate={{ scaleX: accessStage === 2 ? 1 : 0.5 }}
-                transition={reduced ? { duration: 0 } : { duration: 0.35, ease: EASE }}
-                aria-hidden="true"
-              />
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/80 text-emerald-700 shadow-sm ring-1 ring-emerald-900/[0.06]">
-                <ShieldCheck className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-emerald-800/65">
-                  Akses Vireon
-                </p>
-                <motion.p
-                  key={accessStatus}
-                  initial={reduced ? false : { opacity: 0, y: 3 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`truncate text-[11px] font-semibold ${
-                    authError ? "text-rose-600" : "text-slate-600"
-                  }`}
-                >
-                  {accessStatus}
-                </motion.p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-                {[1, 2].map((step) => (
-                  <motion.span
-                    key={step}
-                    className="h-1.5 rounded-full bg-emerald-500"
-                    animate={{
-                      width: step <= accessStage ? 16 : 6,
-                      opacity: step <= accessStage ? 0.8 : 0.2,
-                    }}
-                    transition={reduced ? { duration: 0 } : { duration: 0.25 }}
-                  />
-                ))}
-              </div>
-            </motion.div>
-
-            {/* ── Form ────────────────────────────────────────────────────── */}
-            <motion.form
-              {...fadeUp(0.1, reduced)}
-              onSubmit={handleSubmit}
-              className="space-y-4"
-              aria-label="Formulir masuk"
-            >
-
-              {/* Email */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="login-email"
-                  className="block text-[11.5px] font-semibold text-slate-600 uppercase tracking-[0.08em]"
-                >
+            <form onSubmit={handleSubmit} className="mt-7 space-y-4" aria-label="Formulir masuk">
+              <div>
+                <label htmlFor="login-email" className="mb-1.5 block text-[13px] font-medium text-[#424245]">
                   Email
                 </label>
                 <div className="relative">
-                  <Mail
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300 transition-colors duration-150 peer-focus:text-emerald-600/70"
-                    aria-hidden="true"
-                  />
                   <input
                     id="login-email"
                     ref={emailInputRef}
@@ -427,13 +256,15 @@ export default function LoginPage() {
                     onSelect={(e) => syncEmailCaret(e.currentTarget)}
                     onKeyUp={(e) => syncEmailCaret(e.currentTarget)}
                     onBlur={handleBlur}
-                    placeholder="nama@ruangbaca.id"
+                    placeholder="nama@sekolah.sch.id"
                     autoComplete="email"
+                    inputMode="email"
                     required
                     aria-required="true"
                     aria-invalid={authError ? "true" : undefined}
-                     className="peer h-11 w-full rounded-md border border-[#d4d0c5] bg-[#faf8f2] pl-10 pr-10 text-[14px] text-slate-900 placeholder:text-slate-400 transition-all duration-150 focus:border-emerald-500/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/10 lg:bg-[#f4f1e9]"
+                    className={`${inputClass} pr-11`}
                   />
+                  <Mail className={iconClass} aria-hidden="true" />
                   <AnimatePresence>
                     {emailLooksValid && (
                       <motion.span
@@ -441,30 +272,21 @@ export default function LoginPage() {
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.7 }}
                         transition={reduced ? { duration: 0 } : { duration: 0.16 }}
-                        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-600"
-                        title="Format email valid"
+                        className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#0a8a63]"
                         aria-hidden="true"
                       >
-                        <CheckCircle2 className="h-4 w-4" />
+                        <CheckCircle2 className="h-[18px] w-[18px]" />
                       </motion.span>
                     )}
                   </AnimatePresence>
                 </div>
               </div>
 
-              {/* Password */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="login-password"
-                  className="block text-[11.5px] font-semibold text-slate-600 uppercase tracking-[0.08em]"
-                >
+              <div>
+                <label htmlFor="login-password" className="mb-1.5 block text-[13px] font-medium text-[#424245]">
                   Password
                 </label>
                 <div className="relative">
-                  <KeyRound
-                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-300 transition-colors duration-150 peer-focus:text-emerald-600/70"
-                    aria-hidden="true"
-                  />
                   <input
                     id="login-password"
                     type={showPassword ? "text" : "password"}
@@ -475,31 +297,17 @@ export default function LoginPage() {
                     }}
                     onFocus={() => setFormState(showPassword ? "password-visible" : "password-hidden")}
                     onBlur={handleBlur}
-                    placeholder="Tulis password kamu"
+                    placeholder="Password kamu"
                     autoComplete="current-password"
                     required
                     aria-required="true"
                     aria-invalid={authError ? "true" : undefined}
-                     className="peer h-11 w-full rounded-md border border-[#d4d0c5] bg-[#faf8f2] pl-10 pr-[52px] text-[14px] text-slate-900 placeholder:text-slate-400 transition-all duration-150 focus:border-emerald-500/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/10 lg:bg-[#f4f1e9]"
+                    className={`${inputClass} pr-12`}
                   />
-                  <AnimatePresence>
-                    {password.length > 0 && (
-                      <motion.span
-                        initial={{ opacity: 0, scale: 0.7 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.7 }}
-                        transition={reduced ? { duration: 0 } : { duration: 0.16 }}
-                        className="pointer-events-none absolute right-11 top-1/2 -translate-y-1/2 text-emerald-600"
-                        title="Password sudah diisi"
-                        aria-hidden="true"
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
+                  <KeyRound className={iconClass} aria-hidden="true" />
                   <button
                     type="button"
-                    onPointerDown={(e) => e.preventDefault()} // Keeps focus correctly when clicked
+                    onPointerDown={(e) => e.preventDefault()} // keep focus in the field
                     onClick={() => {
                       const next = !showPassword;
                       setShowPassword(next);
@@ -507,306 +315,65 @@ export default function LoginPage() {
                     }}
                     onFocus={() => setFormState(showPassword ? "password-visible" : "password-hidden")}
                     onBlur={handleBlur}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-slate-400 hover:text-slate-600 transition-colors duration-150 rounded-lg hover:bg-slate-200/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                    aria-label={
-                      showPassword ? "Sembunyikan password" : "Tampilkan password"
-                    }
+                    className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-xl text-[#86868b] transition-colors hover:bg-black/[0.04] hover:text-[#1d1d1f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a8a63]/40"
+                    aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                     aria-pressed={showPassword}
                   >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="w-4 h-4" aria-hidden="true" />
-                    )}
+                    {showPassword ? <EyeOff className="h-[18px] w-[18px]" aria-hidden="true" /> : <Eye className="h-[18px] w-[18px]" aria-hidden="true" />}
                   </button>
                 </div>
               </div>
 
-              {/* Inline auth error */}
               <AnimatePresence>
                 {authError && (
                   <motion.div
                     key="auth-error"
-                    initial={{ opacity: 0, y: -6, height: 0 }}
-                    animate={{ opacity: 1, y: 0, height: "auto" }}
-                    exit={{ opacity: 0, y: -4, height: 0 }}
-                    transition={{ duration: reduced ? 0 : 0.22, ease: "easeOut" }}
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: reduced ? 0 : 0.2, ease: "easeOut" }}
                     className="overflow-hidden"
                     role="alert"
-                    aria-live="polite"
                   >
-                    <div className="flex items-start gap-2.5 px-3.5 py-3 rounded-xl bg-red-50 border border-red-100 shadow-sm">
-                      <AlertCircle
-                        className="w-3.5 h-3.5 text-red-500 flex-shrink-0 mt-[1px]"
-                        aria-hidden="true"
-                      />
-                      <p className="text-[12.5px] text-red-600 leading-snug">
-                        {authError}
-                      </p>
+                    <div className="flex items-start gap-2.5 rounded-2xl bg-rose-50 px-4 py-3">
+                      <AlertCircle className="mt-[2px] h-4 w-4 flex-shrink-0 text-rose-500" aria-hidden="true" />
+                      <p className="text-[13.5px] leading-snug text-rose-700">{authError}</p>
                     </div>
                   </motion.div>
                 )}
               </AnimatePresence>
 
-              {/* Submit button */}
-              <div className="pt-1">
-                <motion.button
-                  type="submit"
-                  disabled={!isSubmittable}
-                  whileHover={reduced || !isSubmittable ? {} : { scale: 1.012 }}
-                  whileTap={reduced || !isSubmittable ? {} : { scale: 0.982 }}
-                   className="w-full h-11 rounded-md text-white text-[14px] font-semibold flex items-center justify-center gap-2.5 transition-all duration-200 disabled:opacity-55 disabled:cursor-not-allowed relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-emerald-600"
-                  style={{
-                     background: "hsl(161 36% 30%)",
-                     boxShadow: "0 1px 2px rgba(34, 48, 42, 0.18)",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (isSubmittable)
-                      (e.currentTarget as HTMLButtonElement).style.background =
-                         "hsl(161 36% 35%)";
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.background =
-                       "hsl(161 36% 30%)";
-                  }}
-                >
-                  {!reduced && isSubmittable && !login.isPending && (
-                    <motion.span
-                      className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-18deg] bg-white/15 blur-[1px]"
-                      initial={{ x: "-120%" }}
-                      animate={{ x: "420%" }}
-                      transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 1.8, ease: "easeInOut" }}
-                      aria-hidden="true"
-                    />
-                  )}
-                  {login.isPending ? (
-                    <>
-                      <Loader2
-                        className="w-4 h-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                      <span className="relative z-10">Memproses…</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="relative z-10">Masuk ke Sistem</span>
-                      <ArrowRight className="relative z-10 w-4 h-4" aria-hidden="true" />
-                    </>
-                  )}
-                </motion.button>
-              </div>
-            </motion.form>
-
-            {/* Security note */}
-            <motion.div {...fadeUp(0.18, reduced)} className="mt-5 flex items-start gap-2.5">
-              <ShieldCheck
-                className="w-3.5 h-3.5 text-slate-350 flex-shrink-0 mt-0.5"
-                style={{ color: "#cbd5e1" }}
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <p className="text-[12px] text-slate-400 leading-relaxed">
-                Akses bersifat terbatas. Hubungi administrator jika mengalami
-                masalah saat masuk.
-              </p>
-            </motion.div>
-          </div>
-        </div>
-
-        {/* ── Footer ────────────────────────────────────────────────────────── */}
-        <div className="relative px-6 sm:px-8 lg:px-10 py-5 border-t border-slate-100/80 flex items-center justify-between">
-          <p className="text-[11.5px] text-slate-400">
-            &copy; {new Date().getFullYear()} Vireon Library System
-          </p>
-          <p className="text-[10.5px] font-medium text-slate-400 uppercase tracking-widest">
-            Reyhan Irza
-          </p>
-        </div>
-      </div>
-
-      {/* ══════════════════════════════════════════════════════════════════════
-          RIGHT — Visual Panel (desktop only)
-          ══════════════════════════════════════════════════════════════════════ */}
-      <div
-        className="hidden lg:flex flex-1 relative overflow-hidden items-center justify-center"
-        aria-hidden="true"
-      >
-        {/* ── Background: library photo ──────────────────────────────────── */}
-        <motion.div
-          className="absolute inset-0 pointer-events-none select-none"
-          style={reduced ? {} : { y: visualY }}
-          aria-hidden="true"
-        >
-          <img
-            src={getAssetUrl('/library-bg.jpg')}
-            alt=""
-            className="w-full h-full object-cover"
-            style={{ objectPosition: "center 30%" }}
-            loading="eager"
-            decoding="sync"
-          />
-          <div className="vireon-dark-line-field absolute inset-0 opacity-40 mix-blend-screen" />
-          <div className="absolute -right-20 top-16 h-[420px] w-[420px] rounded-full border border-emerald-100/[0.10]" />
-          <div className="absolute -right-2 top-32 h-[280px] w-[280px] rounded-full border border-emerald-100/[0.08]" />
-          <div className="absolute left-10 top-20 hidden text-[clamp(4rem,8vw,8rem)] font-black leading-none tracking-[-0.08em] text-emerald-50/[0.06] xl:block">
-            VIREON
-          </div>
-          {/* Dark emerald overlay — identical to landing page hero */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(160deg, hsl(161 62% 5% / 0.93) 0%, hsl(161 48% 9% / 0.85) 55%, hsl(161 38% 8% / 0.89) 100%)",
-            }}
-          />
-          {/* Left-edge glow separator */}
-          <div className="absolute inset-y-0 left-0 w-px bg-gradient-to-b from-transparent via-white/10 to-transparent" />
-          {/* Top vignette */}
-          <div
-            className="absolute inset-x-0 top-0 h-28"
-            style={{
-              background:
-                "linear-gradient(to bottom, hsl(161 62% 4% / 0.45), transparent)",
-            }}
-          />
-          {/* Bottom vignette */}
-          <div
-            className="absolute inset-x-0 bottom-0 h-28"
-            style={{
-              background:
-                "linear-gradient(to top, hsl(161 62% 4% / 0.45), transparent)",
-            }}
-          />
-        </motion.div>
-
-        {/* ── Content ─────────────────────────────────────────────────────── */}
-        <div className="relative z-10 w-full max-w-[580px] px-10 xl:px-14 py-12 flex flex-col">
-
-          {/* Ambient glow around the preview card */}
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                "radial-gradient(ellipse 80% 65% at 50% 45%, hsl(161 52% 55% / 0.16) 0%, transparent 70%)",
-            }}
-            aria-hidden="true"
-          />
-
-          {/* ── Dashboard preview card with floating chips ─────────────── */}
-          <div className="relative">
-            <div className="mb-5 flex items-center gap-3 text-[9px] font-bold uppercase tracking-[0.24em] text-emerald-100/50">
-              <span className="h-px w-8 bg-emerald-200/40" />
-              Library workspace
-            </div>
-            {/* Floating chip — top right */}
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={reduced ? { duration: 0 } : { duration: 0.5, delay: 0.5, ease: EASE }}
-              className="absolute -top-5 right-4 z-20 flex items-center gap-2 bg-white border border-slate-200/80 rounded-full px-3 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.22),0_1px_3px_rgba(0,0,0,0.12)]"
-            >
-              <div
-                className="w-1.5 h-1.5 rounded-full animate-pulse flex-shrink-0"
-                style={{ background: "hsl(161 52% 44%)" }}
-              />
-              <span className="text-[11.5px] font-semibold text-slate-700">
-                Pratinjau Dasbor
-              </span>
-            </motion.div>
-
-            {/* Dashboard Preview */}
-            <motion.div
-              initial={{ opacity: 0, y: 24, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={reduced ? { duration: 0 } : { duration: 0.7, delay: 0.12, ease: EASE }}
-            >
-              <div
-                style={{
-                  transform: "perspective(1400px) rotateY(-3deg) rotateX(1.5deg)",
-                  transformOrigin: "center center",
-                }}
+              <button
+                type="submit"
+                disabled={!isSubmittable}
+                className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0a8a63] text-[16px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(10,138,99,0.6)] transition-[background-color,transform,opacity] duration-150 hover:bg-[#087553] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a8a63] focus-visible:ring-offset-2"
               >
-                <DashboardPreview stats={stats} loading={statsLoading} />
-              </div>
-            </motion.div>
+                {login.isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Memproses…
+                  </>
+                ) : (
+                  <>
+                    Masuk
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </form>
 
-            {/* Floating chip — bottom left */}
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={reduced ? { duration: 0 } : { duration: 0.5, delay: 0.62, ease: EASE }}
-              className="absolute -bottom-5 left-4 z-20 flex items-center gap-2 bg-white border border-slate-200/80 rounded-full px-3 py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.22),0_1px_3px_rgba(0,0,0,0.12)]"
-            >
-              <Clock
-                className="w-3 h-3 flex-shrink-0"
-                style={{ color: "hsl(161 52% 44%)" }}
-                aria-hidden="true"
-              />
-              <span className="text-[11.5px] font-semibold text-slate-700">
-                Visualisasi Antarmuka
-              </span>
-            </motion.div>
+            <p className="mt-6 text-center text-[13px] leading-relaxed text-[#86868b]">
+              Akun dibuat oleh admin perpustakaan.
+              <br />
+              Lupa password? Hubungi admin.
+            </p>
           </div>
-
-          {/* ── Feature grid ──────────────────────────────────────────────── */}
-          <div className="mt-14 grid grid-cols-2 gap-x-6 gap-y-3.5">
-            {PANEL_FEATURES.map((f, i) => {
-              const Icon = f.icon;
-              return (
-                <motion.div
-                  key={f.text}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={
-                    reduced
-                      ? { duration: 0 }
-                      : { duration: 0.4, delay: 0.55 + i * 0.07, ease: EASE }
-                  }
-                  className="flex items-center gap-2.5"
-                >
-                  <div
-                    className="w-6 h-6 rounded-lg flex-shrink-0 flex items-center justify-center"
-                    style={{
-                      background: "hsl(161 50% 40% / 0.15)",
-                      border: "1px solid hsl(161 50% 40% / 0.28)",
-                    }}
-                  >
-                    <Icon
-                      className="w-3 h-3"
-                      style={{ color: "hsl(161 50% 64%)" }}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <span className="text-[12px] text-slate-400 leading-snug">
-                    {f.text}
-                  </span>
-                </motion.div>
-              );
-            })}
-          </div>
-
-          {/* ── Workspace badge ───────────────────────────────────────────── */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={reduced ? { duration: 0 } : { duration: 0.5, delay: 0.82 }}
-            className="mt-8 inline-flex items-center gap-2 px-3.5 py-2 rounded-full self-start"
-            style={{
-              background: "hsl(161 50% 40% / 0.08)",
-              border: "1px solid hsl(161 50% 40% / 0.22)",
-            }}
-          >
-            <div
-              className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-              style={{ background: "hsl(161 50% 56%)" }}
-            />
-            <span className="text-[10.5px] text-slate-500 font-medium">
-              Ruang kerja perpustakaan digital
-            </span>
-          </motion.div>
-        </div>
+        </motion.div>
       </div>
-    </div>
+
+      <footer className="pb-6 text-center text-[12px] text-[#86868b]">
+        &copy; {new Date().getFullYear()} VIREON Library · Reyhan Irza
+      </footer>
+    </main>
   );
 }
