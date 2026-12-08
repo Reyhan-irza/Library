@@ -197,7 +197,7 @@ test("lookupIsbnDetailed falls back to OneSearch when Google and Open Library ha
   try {
     const { meta } = await lookupIsbnDetailed("9789795450085");
     assert.equal(meta.title, "Manajemen proyek");
-    assert.ok(calls.some((u) => u.startsWith("/api/onesearch?q=9789795450085")));
+    assert.ok(calls.some((u) => u.startsWith("https://onesearch.id/Search/Results?lookfor=9789795450085")));
   } finally {
     globalThis.fetch = original;
   }

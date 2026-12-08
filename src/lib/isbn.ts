@@ -204,8 +204,9 @@ export function parseOneSearchRss(xml: string): IsbnMetadata | null {
 }
 
 /**
- * OneSearch has no CORS headers. The Android app fetches it natively; the
- * website goes through its own /api/onesearch relay.
+ * onesearch.id only answers visitors from Indonesia and sends no CORS
+ * headers, so the Android app (on the librarian's phone) fetches it natively.
+ * In a browser the direct request is tried and simply fails without CORS.
  */
 async function getOneSearchXml(query: string, timeoutMs: number): Promise<string> {
   const isNative =
@@ -225,7 +226,7 @@ async function getOneSearchXml(query: string, timeoutMs: number): Promise<string
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`/api/onesearch?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+    const res = await fetch(oneSearchUrl(query), { signal: controller.signal });
     if (!res.ok) throw new HttpError(res.status);
     return await res.text();
   } finally {
