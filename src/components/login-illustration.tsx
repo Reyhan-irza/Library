@@ -38,6 +38,26 @@ const mouthPath = (e: Expression) => {
   return d.replace(/ Z$/, ` Q${end} ${end} Z`);
 };
 
+/** Printed text on both pages: lines that follow the page curve, with paragraph breaks. */
+const LINE_ENDS = [1, 1, 0.92, 1, 0.55, 0, 1, 1, 1, 0.8, 1, 0.4, 0, 1, 1, 0.95, 1, 1];
+const TEXT_LINES = (() => {
+  const left: string[] = [];
+  const right: string[] = [];
+  LINE_ENDS.forEach((end, i) => {
+    if (!end) return;
+    const y = 40 + i * 3.9;
+    const indent = LINE_ENDS[i - 1] === 0 ? 5 : 0;
+    // Left page: lines dip toward the gutter.
+    const lx1 = 29 + indent;
+    const lx2 = lx1 + (92 - lx1) * end;
+    left.push(`M${lx1} ${y - 1} Q${(lx1 + lx2) / 2} ${y - 3.2} ${lx2} ${y + 2 * end}`);
+    const rx1 = 108 + indent;
+    const rx2 = rx1 + (171 - rx1) * end;
+    right.push(`M${rx1} ${y + 2} Q${(rx1 + rx2) / 2} ${y - 3.2} ${rx2} ${y - 1 + (1 - end) * 2}`);
+  });
+  return { left: left.join(" "), right: right.join(" ") };
+})();
+
 /**
  * The login mascot: an open book with a face that guards your password.
  * One SVG (crisp at any size) inside a 3D-tilting wrapper.
@@ -199,10 +219,10 @@ export function PrivacyBook({
         : { duration: 3.4, repeat: Infinity, ease: "easeInOut" };
 
   return (
-    <div ref={ref} className={`relative h-[132px] w-[176px] select-none ${className}`} aria-hidden="true">
+    <div ref={ref} className={`relative h-[156px] w-[208px] select-none ${className}`} aria-hidden="true">
       {/* Ground shadow reacts to height */}
       <motion.div
-        className="absolute bottom-[2px] left-1/2 h-[14px] w-[136px] -translate-x-1/2 rounded-[50%]"
+        className="absolute bottom-[2px] left-1/2 h-[16px] w-[162px] -translate-x-1/2 rounded-[50%]"
         style={{ background: "radial-gradient(closest-side, rgba(6,60,42,0.32), rgba(6,60,42,0))" }}
         animate={
           reduced ? {} : expression === "busy" ? { scaleX: [1, 0.78, 1.05, 1], opacity: [1, 0.6, 1, 1] } : { scaleX: [1, 0.96, 1] }
@@ -252,6 +272,38 @@ export function PrivacyBook({
                 <stop offset="0" stopColor="#1cb684" />
                 <stop offset="1" stopColor="#0a7a57" />
               </linearGradient>
+              <linearGradient id="pb-brass" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#f7dc8f" />
+                <stop offset="0.5" stopColor="#c99a3c" />
+                <stop offset="1" stopColor="#8a6420" />
+              </linearGradient>
+              <linearGradient id="pb-ribbon" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="#e8623f" />
+                <stop offset="0.45" stopColor="#ff9a76" />
+                <stop offset="1" stopColor="#e5603c" />
+              </linearGradient>
+              <radialGradient id="pb-light" cx="0.3" cy="0.2" r="0.7">
+                <stop offset="0" stopColor="#ffffff" stopOpacity="0.55" />
+                <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+              </radialGradient>
+              <filter id="pb-noise" x="0" y="0" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="7" stitchTiles="stitch" />
+                <feColorMatrix type="saturate" values="0" />
+              </filter>
+              <filter id="pb-blur" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="2.2" />
+              </filter>
+              <filter id="pb-blur-sm" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="1.2" />
+              </filter>
+              <clipPath id="pb-pages">
+                <path d="M100 32 C80 24 50 22 21 29 L19 108 C48 102 80 104 100 114 Z" />
+                <path d="M100 32 C120 24 150 22 179 29 L181 108 C152 102 120 104 100 114 Z" />
+              </clipPath>
+              <clipPath id="pb-covers">
+                <path d="M100 29 C80 21 46 19 15 27 Q10 28 10 33 L10 116 Q10 121 15 120 C46 114 80 116 100 126 Z" />
+                <path d="M100 29 C120 21 154 19 185 27 Q190 28 190 33 L190 116 Q190 121 185 120 C154 114 120 116 100 126 Z" />
+              </clipPath>
               <clipPath id="pb-eye-l">
                 <ellipse cx="65" cy="68" rx="12.5" ry="13.5" />
               </clipPath>
@@ -265,8 +317,27 @@ export function PrivacyBook({
             <path d="M100 31 C120 23 154 21 185 29 Q191 30 191 36 L191 119 Q191 125 185 124 C154 118 120 120 100 130 Z" fill="#075f43" />
             <path d="M100 29 C80 21 46 19 15 27 Q10 28 10 33 L10 116 Q10 121 15 120 C46 114 80 116 100 126 Z" fill="url(#pb-cover)" />
             <path d="M100 29 C120 21 154 19 185 27 Q190 28 190 33 L190 116 Q190 121 185 120 C154 114 120 116 100 126 Z" fill="url(#pb-cover)" />
-            {/* Cover sheen */}
+            {/* Cloth grain on the covers */}
+            <g clipPath="url(#pb-covers)" opacity="0.22" style={{ mixBlendMode: "multiply" }}>
+              <rect x="0" y="0" width="200" height="150" filter="url(#pb-noise)" />
+            </g>
+            {/* Cover sheen and blind-stamped border */}
             <path d="M16 32 C44 25 74 26 96 32" stroke="#ffffff" strokeOpacity="0.22" strokeWidth="2" fill="none" strokeLinecap="round" />
+            <path d="M13 34 L13 114 M187 34 L187 114" stroke="#7fe0b8" strokeOpacity="0.35" strokeWidth="0.8" strokeDasharray="2 1.6" />
+            {/* Brass corners */}
+            <g fill="url(#pb-brass)" stroke="#7a571a" strokeWidth="0.6">
+              <path d="M10 43 L10 33 Q10 28 15.5 27 L27 25 Q15 30 10 43 Z" />
+              <path d="M190 43 L190 33 Q190 28 184.5 27 L173 25 Q185 30 190 43 Z" />
+              <path d="M10 104 L10 116 Q10 121 15 120 L27 118 Q15 113 10 104 Z" />
+              <path d="M190 104 L190 116 Q190 121 185 120 L173 118 Q185 113 190 104 Z" />
+            </g>
+            <g fill="#fff6d6" opacity="0.7">
+              <circle cx="13" cy="31" r="0.9" />
+              <circle cx="187" cy="31" r="0.9" />
+            </g>
+            {/* Headband at the spine */}
+            <rect x="97" y="25.5" width="6" height="6" rx="2" fill="#f3e7c8" stroke="#b9442c" strokeWidth="0.6" />
+            <path d="M98 26.5 L98 30.5 M100 26 L100 31 M102 26.5 L102 30.5" stroke="#c9472d" strokeWidth="0.9" />
 
             {/* Page stack (thickness) */}
             <g fill="#ece5d5" stroke="#d6ccb6" strokeWidth="0.8">
@@ -280,9 +351,33 @@ export function PrivacyBook({
               <path d="M178 110 C150 105 120 107 102 115" />
             </g>
 
+            {/* Pages underneath (visible along the top edge) */}
+            <g fill="#f1eadb" stroke="#d8cdb6" strokeWidth="0.6">
+              <path d="M100 32 C80 24 50 22 21 29 L19 108 C48 102 80 104 100 114 Z" transform="translate(-1.6 -2.6)" />
+              <path d="M100 32 C120 24 150 22 179 29 L181 108 C152 102 120 104 100 114 Z" transform="translate(1.6 -2.6)" />
+              <path d="M100 32 C80 24 50 22 21 29 L19 108 C48 102 80 104 100 114 Z" transform="translate(-0.8 -1.3)" />
+              <path d="M100 32 C120 24 150 22 179 29 L181 108 C152 102 120 104 100 114 Z" transform="translate(0.8 -1.3)" />
+            </g>
+
             {/* Pages */}
             <path d="M100 32 C80 24 50 22 21 29 L19 108 C48 102 80 104 100 114 Z" fill="url(#pb-page-l)" />
             <path d="M100 32 C120 24 150 22 179 29 L181 108 C152 102 120 104 100 114 Z" fill="url(#pb-page-r)" />
+            {/* Paper grain and light from the top left */}
+            <g clipPath="url(#pb-pages)">
+              <g opacity="0.09" style={{ mixBlendMode: "multiply" }}>
+                <rect x="0" y="0" width="200" height="150" filter="url(#pb-noise)" />
+              </g>
+              <rect x="0" y="20" width="200" height="100" fill="url(#pb-light)" />
+              <path d={TEXT_LINES.left} stroke="#bfb5a0" strokeOpacity="0.42" strokeWidth="1.05" strokeLinecap="round" fill="none" />
+              <path d={TEXT_LINES.right} stroke="#bfb5a0" strokeOpacity="0.42" strokeWidth="1.05" strokeLinecap="round" fill="none" />
+              {/* Drop cap and chapter number */}
+              <rect x="29" y="35.5" width="5.5" height="6.5" rx="0.8" fill="#0e8f66" opacity="0.55" />
+              <text x="157" y="113" fontSize="4.2" fill="#a99f8a" fontFamily="Georgia, serif">117</text>
+              <text x="39" y="113" fontSize="4.2" fill="#a99f8a" fontFamily="Georgia, serif">116</text>
+            </g>
+            {/* Curled top corner */}
+            <path d="M171 28.3 L179 29 L179.5 37.5 Q174.5 31.5 171 28.3 Z" fill="#e9e1cf" stroke="#d2c7af" strokeWidth="0.5" />
+            <path d="M171.5 28.6 Q175 33 179.3 37" stroke="#000" strokeOpacity="0.08" strokeWidth="1.4" fill="none" filter="url(#pb-blur-sm)" />
             {/* Gutter */}
             <path d="M100 32 L100 114" stroke="#c9bea6" strokeWidth="1.3" />
             <path d="M100 34 C97 60 97 90 100 112" stroke="#000" strokeOpacity="0.05" strokeWidth="6" fill="none" />
@@ -327,8 +422,10 @@ export function PrivacyBook({
               animate={reduced ? {} : { rotate: expression === "busy" ? [0, 8, -6, 0] : [0, 3, 0, -2, 0] }}
               transition={reduced ? { duration: 0 } : { duration: expression === "busy" ? 0.62 : 3.6, repeat: Infinity, ease: "easeInOut" }}
             >
-              <path d="M139 22 L139 54 L145 48 L151 54 L151 21 Z" fill="#ff8a65" />
-              <path d="M139 22 L141 22 L141 52 L139 54 Z" fill="#000" fillOpacity="0.08" />
+              <path d="M139.5 30 L139.5 57 L145 51 L150.5 57 L150.5 30 Z" fill="#000" fillOpacity="0.1" filter="url(#pb-blur-sm)" transform="translate(1.5 1)" />
+              <path d="M139 22 L139 54 L145 48 L151 54 L151 21 Z" fill="url(#pb-ribbon)" />
+              <path d="M142 23 L142 50" stroke="#ffffff" strokeOpacity="0.35" strokeWidth="0.8" />
+              <path d="M139 54 L140 55.5 M151 54 L150 55.5" stroke="#d6522f" strokeWidth="0.6" />
             </motion.g>
 
             {/* Face (moves a bit further than the pages) */}
@@ -338,8 +435,10 @@ export function PrivacyBook({
                 animate={{ opacity: expression === "shield" || eyesShut ? 0.95 : expression === "error" ? 0.35 : 0.6 }}
                 transition={soft}
               >
-                <ellipse cx="49" cy="85" rx="9.5" ry="5.5" fill="#ffad9f" opacity="0.85" />
-                <ellipse cx="151" cy="85" rx="9.5" ry="5.5" fill="#ffad9f" opacity="0.85" />
+                <ellipse cx="49" cy="85" rx="10" ry="6" fill="#ff9c8c" opacity="0.8" filter="url(#pb-blur)" />
+                <ellipse cx="151" cy="85" rx="10" ry="6" fill="#ff9c8c" opacity="0.8" filter="url(#pb-blur)" />
+                <circle cx="45" cy="83" r="1" fill="#ffffff" opacity="0.6" />
+                <circle cx="147" cy="83" r="1" fill="#ffffff" opacity="0.6" />
               </motion.g>
 
               {/* Brows */}
@@ -378,14 +477,31 @@ export function PrivacyBook({
                       />
                     ) : (
                       <motion.g key="open" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={soft}>
+                        <ellipse cx={cx} cy="69.5" rx="13" ry="13.5" fill="#000" opacity="0.08" filter="url(#pb-blur-sm)" />
                         <ellipse cx={cx} cy="68" rx="12.5" ry="13.5" fill="url(#pb-sclera)" />
                         <g clipPath={clip}>
                           <motion.g animate={{ x: pupil.x, y: pupil.y }} transition={spring}>
-                            <circle cx={cx} cy="69" r="7.6" fill="url(#pb-iris)" />
-                            <circle cx={cx} cy="69" r="4.2" fill="#0d0d0f" />
-                            <circle cx={cx + 2.6} cy="66" r="2.3" fill="#ffffff" />
-                            <circle cx={cx - 2.2} cy="72" r="1" fill="#ffffff" opacity="0.7" />
+                            <circle cx={cx} cy="69" r="7.6" fill="url(#pb-iris)" stroke="#10251a" strokeWidth="0.8" />
+                            <g stroke="#9cc9ad" strokeOpacity="0.35" strokeWidth="0.45">
+                              {Array.from({ length: 12 }, (_, k) => {
+                                const a = (k / 12) * Math.PI * 2;
+                                return (
+                                  <line
+                                    key={k}
+                                    x1={cx + Math.cos(a) * 4.6}
+                                    y1={69 + Math.sin(a) * 4.6}
+                                    x2={cx + Math.cos(a) * 7}
+                                    y2={69 + Math.sin(a) * 7}
+                                  />
+                                );
+                              })}
+                            </g>
+                            <circle cx={cx} cy="69" r="4.1" fill="#0b0b0d" />
+                            <circle cx={cx + 2.7} cy="65.8" r="2.4" fill="#ffffff" />
+                            <circle cx={cx - 2.4} cy="72.2" r="1.05" fill="#ffffff" opacity="0.75" />
                           </motion.g>
+                          {/* Wet shine on the eyeball */}
+                          <path d={`M${cx - 8.5} 64 Q${cx - 6.5} 58.5 ${cx - 1.5} 57.5`} stroke="#ffffff" strokeOpacity="0.8" strokeWidth="1.3" fill="none" strokeLinecap="round" />
                           {/* Upper lid */}
                           <motion.rect
                             x={cx - 14}
@@ -407,6 +523,22 @@ export function PrivacyBook({
                           />
                         </g>
                         <ellipse cx={cx} cy="68" rx="12.5" ry="13.5" fill="none" stroke={INK} strokeWidth="2.6" />
+                        {/* Lashes ride on the upper lid */}
+                        <motion.path
+                          d={
+                            cx < 100
+                              ? `M${cx - 10.5} 4 L${cx - 14.5} 0.5 M${cx - 8} 1.6 L${cx - 11} -2.6`
+                              : `M${cx + 10.5} 4 L${cx + 14.5} 0.5 M${cx + 8} 1.6 L${cx + 11} -2.6`
+                          }
+                          stroke={INK}
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          initial={false}
+                          animate={{ y: 54.5 + lid * 27.5 }}
+                          transition={blink ? { duration: 0.05 } : spring}
+                        />
+                        {/* Lower lid crease */}
+                        <path d={`M${cx - 8} 84.5 Q${cx} 87.5 ${cx + 8} 84.5`} stroke="#c9bb9f" strokeWidth="1.1" fill="none" strokeLinecap="round" />
                       </motion.g>
                     )}
                   </AnimatePresence>
@@ -471,6 +603,17 @@ export function PrivacyBook({
                 }}
                 transition={reduced ? { duration: 0 } : { ...bouncy, delay }}
               >
+                <motion.ellipse
+                  cx="0"
+                  cy="11"
+                  rx="17"
+                  ry="4.5"
+                  fill="#3b2f1a"
+                  filter="url(#pb-blur)"
+                  initial={false}
+                  animate={{ opacity: shielding ? 0 : 0.28 }}
+                  transition={soft}
+                />
                 <motion.g
                   animate={reduced || shielding ? { y: 0 } : { y: [0, -1.5, 0] }}
                   transition={reduced ? { duration: 0 } : { duration: 1.7, repeat: Infinity, ease: "easeInOut", delay: side > 0 ? 0 : 0.85 }}
@@ -482,7 +625,17 @@ export function PrivacyBook({
                     stroke="#06573d"
                     strokeWidth="1.8"
                   />
+                  <path
+                    d="M-13 2 C-14 -6 -6 -10 2 -9.5 C10 -9 14 -4 13 3 C12 9 6 11 -1 11 C-8 11 -12 8 -13 2 Z"
+                    transform={side < 0 ? "scale(-1 1)" : undefined}
+                    fill="none"
+                    stroke="#d9fff0"
+                    strokeOpacity="0.4"
+                    strokeWidth="0.8"
+                    strokeDasharray="1.6 1.8"
+                  />
                   <ellipse cx={side * -13} cy="-5" rx="6" ry="5" fill="#16a678" stroke="#06573d" strokeWidth="1.8" />
+                  <ellipse cx={side * -14} cy="-7" rx="2.4" ry="1.4" fill="#ffffff" opacity="0.3" />
                   <g stroke="#06573d" strokeWidth="1.4" strokeLinecap="round" opacity="0.55">
                     <path d={`M${side * -2} -9 C${side * -3} -4 ${side * -3} 1 ${side * -2} 5`} fill="none" />
                     <path d={`M${side * 5} -9 C${side * 4} -4 ${side * 4} 1 ${side * 5} 5`} fill="none" />
