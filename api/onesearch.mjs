@@ -4,7 +4,7 @@
 
 const UPSTREAM = "https://onesearch.id/Search/Results";
 
-export async function GET(request: Request): Promise<Response> {
+export async function GET(request) {
   const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   // ISBN / ISSN only: digits, X and hyphens.
   if (!/^[0-9Xx-]{8,17}$/.test(q)) {
