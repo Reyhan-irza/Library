@@ -49,7 +49,7 @@ export interface IsbnMetadata {
   pages?: number;
   description?: string;
   coverUrl?: string;
-  source: "Google Books" | "Open Library";
+  source: "Google Books" | "Open Library" | "OneSearch Perpusnas";
 }
 
 function yearFrom(value: unknown): number | undefined {
@@ -127,6 +127,131 @@ async function getJson(url: string, timeoutMs: number): Promise<unknown> {
  */
 const GOOGLE_BOOKS_KEY = ((import.meta as { env?: Record<string, string | undefined> }).env?.VITE_GOOGLE_BOOKS_KEY ?? "").trim();
 
+// ─── Indonesia OneSearch (Perpusnas union catalogue) ────────────────────────
+
+const ONESEARCH = "https://onesearch.id/Search/Results";
+
+export function oneSearchUrl(query: string): string {
+  return `${ONESEARCH}?lookfor=${encodeURIComponent(query)}&type=AllFields&view=rss&limit=20`;
+}
+
+function xmlText(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tags(xml: string, name: string): string[] {
+  const re = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, "g");
+  return [...xml.matchAll(re)].map((m) => xmlText(m[1])).filter(Boolean);
+}
+
+const isShouting = (value: string) => value === value.toUpperCase() && /[A-Z]/.test(value);
+
+function titleCase(value: string): string {
+  return value.toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());
+}
+
+/** "Santoso, Budi, 1960-" -> "Budi Santoso". */
+function personName(value: string): string {
+  const cleaned = value.replace(/,?\s*\d{4}\s*-?\s*(\d{4})?\.?$/, "").replace(/[.,;:/\s]+$/, "").trim();
+  const parts = cleaned.split(/\s*,\s*/);
+  const name = parts.length === 2 && parts[1] ? `${parts[1]} ${parts[0]}` : cleaned;
+  return isShouting(name) ? titleCase(name) : name;
+}
+
+const titleKey = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * Parses OneSearch RSS search results. The same title is usually catalogued
+ * by several libraries with slightly different data, so the title most
+ * libraries agree on wins, and its tidiest record supplies the details.
+ */
+export function parseOneSearchRss(xml: string): IsbnMetadata | null {
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => {
+    const item = m[1];
+    const title = tags(item, "title")[0]?.replace(/\s*[/:;]\s*$/, "") ?? "";
+    const author = tags(item, "author")[0] ?? tags(item, "dc:creator")[0] ?? "";
+    const year = tags(item, "dc:date").map(yearFrom).find((y) => y !== undefined);
+    return { title, author, year };
+  }).filter((item) => item.title);
+  if (!items.length) return null;
+
+  const groups = new Map<string, typeof items>();
+  for (const item of items) {
+    const key = titleKey(item.title);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  const group = [...groups.values()].sort((a, b) => b.length - a.length)[0];
+  const best = group.find((i) => !isShouting(i.title) && i.author) ?? group.find((i) => i.author) ?? group[0];
+  const years = group.map((i) => i.year).filter((y): y is number => y !== undefined);
+  const year = years.sort((a, b) => years.filter((y) => y === b).length - years.filter((y) => y === a).length)[0];
+
+  return {
+    title: isShouting(best.title) ? titleCase(best.title) : best.title.charAt(0).toUpperCase() + best.title.slice(1),
+    author: best.author ? personName(best.author) : "",
+    year,
+    source: "OneSearch Perpusnas",
+  };
+}
+
+/**
+ * OneSearch has no CORS headers. The Android app fetches it natively; the
+ * website goes through its own /api/onesearch relay.
+ */
+async function getOneSearchXml(query: string, timeoutMs: number): Promise<string> {
+  const isNative =
+    typeof window !== "undefined" &&
+    Boolean((window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+  if (isNative) {
+    const { CapacitorHttp } = await import("@capacitor/core");
+    const res = await CapacitorHttp.get({
+      url: oneSearchUrl(query),
+      responseType: "text",
+      connectTimeout: timeoutMs,
+      readTimeout: timeoutMs,
+    });
+    if (res.status < 200 || res.status >= 300) throw new HttpError(res.status);
+    return typeof res.data === "string" ? res.data : String(res.data ?? "");
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`/api/onesearch?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+    if (!res.ok) throw new HttpError(res.status);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Indonesian books (979-, 602-, 623-…) that Google and Open Library lack. */
+export async function lookupOneSearch(query: string, timeoutMs = 9000): Promise<IsbnMetadata | null> {
+  try {
+    return parseOneSearchRss(await getOneSearchXml(query, timeoutMs));
+  } catch {
+    return null;
+  }
+}
+
+/** ISBN-10 form of a 978- ISBN-13 (old local books are often catalogued that way). */
+export function isbn13To10(isbn13: string): string | null {
+  if (!/^978\d{10}$/.test(isbn13)) return null;
+  const body = isbn13.slice(3, 12);
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(body[i]) * (10 - i);
+  const check = (11 - (sum % 11)) % 11;
+  return body + (check === 10 ? "X" : String(check));
+}
+
 export interface IsbnLookup {
   meta: IsbnMetadata | null;
   /** Google Books refused because of its daily limit, so "not found" is not conclusive. */
@@ -151,10 +276,14 @@ export async function lookupIsbnDetailed(isbn13: string, timeoutMs = 7000): Prom
       await getJson(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn13}&format=json&jscmd=data`, timeoutMs),
       isbn13,
     );
-    return { meta, googleLimited };
+    if (meta) return { meta, googleLimited };
   } catch {
-    return { meta: null, googleLimited };
+    // Fall through to the Indonesian catalogue.
   }
+  let meta = await lookupOneSearch(isbn13);
+  const isbn10 = isbn13To10(isbn13);
+  if (!meta && isbn10) meta = await lookupOneSearch(isbn10);
+  return { meta, googleLimited };
 }
 
 export async function lookupIsbn(isbn13: string, timeoutMs = 7000): Promise<IsbnMetadata | null> {
@@ -218,7 +347,7 @@ export function samePublicationId(stored: string, id: PublicationId): boolean {
 export interface IssnMetadata {
   title: string;
   publisher?: string;
-  source: "Crossref";
+  source: "Crossref" | "OneSearch Perpusnas";
 }
 
 /** Parses a Crossref `journals/{issn}` response (scholarly journals only). */
@@ -239,10 +368,13 @@ export function parseCrossrefJournal(payload: unknown): IssnMetadata | null {
  */
 export async function lookupIssn(issn: string, timeoutMs = 7000): Promise<IssnMetadata | null> {
   try {
-    return parseCrossrefJournal(await getJson(`https://api.crossref.org/journals/${issn}`, timeoutMs));
+    const journal = parseCrossrefJournal(await getJson(`https://api.crossref.org/journals/${issn}`, timeoutMs));
+    if (journal) return journal;
   } catch {
-    return null;
+    // Popular magazines are not in Crossref; try the Indonesian catalogue.
   }
+  const found = await lookupOneSearch(issn);
+  return found ? { title: found.title, source: "OneSearch Perpusnas" } : null;
 }
 
 // ─── Library sticker barcodes (one per physical copy) ───────────────────────

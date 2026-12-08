@@ -66,8 +66,8 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
 
   /**
    * Put a scanned code in the form and fill still-empty fields: books from
-   * Google Books / Open Library; magazines from an issue already in the
-   * collection, else Crossref (journals only).
+   * Google Books / Open Library / OneSearch; magazines from an issue already
+   * in the collection, else Crossref (journals) or OneSearch.
    */
   async function applyId(id: PublicationId) {
     setScanOpen(false);
@@ -83,7 +83,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
       toast(googleLimited ? "Layanan pencarian buku sedang penuh" : "Data buku tidak ditemukan", {
         description: googleLimited
           ? "Barcode terbaca dengan benar dan ISBN sudah terisi. Google Books menolak permintaan karena batas harian; lengkapi data secara manual atau coba lagi nanti."
-          : "Barcode terbaca dengan benar dan ISBN sudah terisi. Buku ini belum ada di Google Books maupun Open Library; lengkapi judul dan pengarang secara manual.",
+          : "Barcode terbaca dengan benar dan ISBN sudah terisi. Buku ini belum ada di Google Books, Open Library, maupun OneSearch Perpusnas; lengkapi judul dan pengarang secara manual.",
       });
       return;
     }
