@@ -209,8 +209,8 @@ export default function LoginPage() {
         </motion.div>
 
         {/* Card with the mascot perched on top */}
-        <motion.div {...fadeUp(0.08, reduced)} className="relative mx-auto mt-4 w-full max-w-[440px] pt-[62px] lg:mt-0">
-          <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 origin-bottom scale-[1.18] sm:scale-[1.3]">
+        <motion.div {...fadeUp(0.08, reduced)} className="relative mx-auto mt-2 w-full max-w-[440px] pt-[84px] lg:mt-0">
+          <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2">
             <PrivacyBook
               state={formState}
               typingProgress={typingProgress}
@@ -219,7 +219,7 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="relative rounded-[30px] border border-white/70 bg-white/80 px-6 pb-7 pt-14 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_30px_70px_-28px_rgba(6,60,42,0.35),0_8px_24px_-12px_rgba(0,0,0,0.12)] backdrop-blur-2xl sm:px-9 sm:pb-9">
+          <div className="relative rounded-[30px] border border-white/70 bg-white/80 px-6 pb-7 pt-[60px] shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_30px_70px_-28px_rgba(6,60,42,0.35),0_8px_24px_-12px_rgba(0,0,0,0.12)] backdrop-blur-2xl sm:px-9 sm:pb-9">
             <div className="text-center">
               <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Selamat datang kembali</h2>
               <motion.p

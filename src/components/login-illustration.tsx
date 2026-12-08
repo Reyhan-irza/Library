@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion, type Transition } from "framer-motion";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type PrivacyBookState = "idle" | "email" | "password-hidden" | "password-visible";
 
@@ -13,6 +13,18 @@ export interface PrivacyBookProps {
   isSubmitting?: boolean;
 }
 
+type Expression = "calm" | "curious" | "content" | "shield" | "busy" | "error";
+
+/**
+ * The login mascot: an open book with a face, drawn as one SVG so it stays
+ * crisp at any size.
+ *
+ * - idle: looks at the pointer, blinks, floats.
+ * - email: reads along, eyes follow the caret.
+ * - password hidden: smiles with its eyes shut (nothing to see).
+ * - password visible: covers its eyes with its covers (it will not look).
+ * - submitting: happy bounce. Error: sad face and a little shake.
+ */
 export function PrivacyBook({
   state,
   className = "",
@@ -21,477 +33,295 @@ export function PrivacyBook({
   isSubmitting = false,
 }: PrivacyBookProps) {
   const reduced = useReducedMotion() ?? true;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const [isBlinking, setIsBlinking] = useState(false);
-  const expression = hasError
+  const ref = useRef<HTMLDivElement>(null);
+  const [pointer, setPointer] = useState({ x: 0, y: 0 });
+  const [blink, setBlink] = useState(false);
+
+  const expression: Expression = hasError
     ? "error"
     : isSubmitting
       ? "busy"
       : state === "email"
         ? "curious"
-          : state === "password-hidden"
-            ? "delighted"
-            : state === "password-visible"
-              ? "shy"
+        : state === "password-hidden"
+          ? "content"
+          : state === "password-visible"
+            ? "shield"
             : "calm";
 
+  // Follow the pointer while idle (fine pointers only).
   useEffect(() => {
-    if (reduced || !window.matchMedia("(pointer: fine)").matches) return;
-
-    let rafId: number | null = null;
-    const handleMouseMove = (e: MouseEvent) => {
-      if (rafId) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        if (!containerRef.current) return;
-        const rect = containerRef.current.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        // Bound tracking strictly so it never looks broken
-        const maxTrack = 1;
-        const x = Math.max(-maxTrack, Math.min(maxTrack, (e.clientX - cx) / (window.innerWidth / 3)));
-        const y = Math.max(-maxTrack, Math.min(maxTrack, (e.clientY - cy) / (window.innerHeight / 3)));
-        setMousePos({ x, y });
+    if (reduced || state !== "idle" || !window.matchMedia("(pointer: fine)").matches) {
+      setPointer({ x: 0, y: 0 });
+      return;
+    }
+    let raf = 0;
+    const onMove = (e: MouseEvent) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const rect = ref.current?.getBoundingClientRect();
+        if (!rect) return;
+        const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+        setPointer({
+          x: clamp((e.clientX - (rect.left + rect.width / 2)) / (window.innerWidth / 3)),
+          y: clamp((e.clientY - (rect.top + rect.height / 2)) / (window.innerHeight / 3)),
+        });
       });
     };
-
-    if (state === "idle" || state === "password-visible") {
-      window.addEventListener("mousemove", handleMouseMove);
-    } else {
-      setMousePos({ x: 0, y: 0 });
-    }
-
+    window.addEventListener("mousemove", onMove);
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener("mousemove", onMove);
+      if (raf) cancelAnimationFrame(raf);
     };
   }, [state, reduced]);
 
+  // Natural blinking.
   useEffect(() => {
-    if (reduced) {
-      setIsBlinking(false);
-      return;
-    }
-
-    let blinkTimer: number | undefined;
-    let openTimer: number | undefined;
-
-    const scheduleBlink = () => {
-      blinkTimer = window.setTimeout(() => {
-        setIsBlinking(true);
-        openTimer = window.setTimeout(() => {
-          setIsBlinking(false);
-          scheduleBlink();
-        }, 115);
-      }, 2800 + Math.random() * 2400);
+    if (reduced) return;
+    let t1 = 0;
+    let t2 = 0;
+    const schedule = () => {
+      t1 = window.setTimeout(() => {
+        setBlink(true);
+        t2 = window.setTimeout(() => {
+          setBlink(false);
+          schedule();
+        }, 120);
+      }, 2600 + Math.random() * 2600);
     };
-
-    scheduleBlink();
-
+    schedule();
     return () => {
-      if (blinkTimer) window.clearTimeout(blinkTimer);
-      if (openTimer) window.clearTimeout(openTimer);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
     };
   }, [reduced]);
 
-  // Eases
-  const springConfig: Transition = reduced
-    ? { duration: 0 }
-    : { type: "spring", stiffness: 270, damping: 18, mass: 0.65 };
+  const spring: Transition = reduced ? { duration: 0 } : { type: "spring", stiffness: 320, damping: 22, mass: 0.6 };
+  const soft: Transition = reduced ? { duration: 0 } : { duration: 0.25, ease: [0.22, 1, 0.36, 1] };
 
-  const smoothEase: Transition = reduced
-    ? { duration: 0 }
-    : { duration: 0.22, ease: [0.22, 1, 0.36, 1] };
+  // Gaze in [-1, 1].
+  const gaze =
+    expression === "curious"
+      ? { x: Math.max(-1, Math.min(1, typingProgress)), y: 0.85 }
+      : expression === "error"
+        ? { x: 0, y: 0.5 }
+        : pointer;
+  const pupil = { x: gaze.x * 4.5, y: gaze.y * 3.5 };
+  const eyesShut = expression === "content" || expression === "busy";
+  const lid = blink && !eyesShut ? 0.1 : 1;
+  const shielding = expression === "shield";
 
-  const eyeTransition: Transition = reduced
-    ? { duration: 0 }
-    : { type: "spring", stiffness: 340, damping: 19, mass: 0.45 };
-
-  // Rotations for 3D pages based on privacy context
-  const getLeftRotateY = () => {
-    if (state === "password-hidden") return 12; // Open wide when the password is hidden
-    if (state === "password-visible") return 87; // Fold inward to shield the visible password
-    return 25; // Default reading angle
-  };
-
-  const getRightRotateY = () => {
-    if (state === "password-hidden") return -12;
-    if (state === "password-visible") return -87;
-    return -25;
-  };
-
-  const getRotateX = () => {
-    if (state === "email") return 22; // Tilt down to look at email field
-    if (state === "password-visible") return 0;
-    return 8;
-  };
-
-  const getBookTranslateY = () => {
-    if (state === "email") return 4;
-    if (state === "password-visible") return -2; // Lift up defensively while shielding visible text
-    return 0;
-  };
-
-  // Eyes (bookmarks) mapping
-  // While typing, the caret is the focus target. Do not blend mouse tracking
-  // into this state or the mascot looks at the visitor instead of the text.
-  const eyeX = state === "email" ? 0 : mousePos.x * 5;
-  const eyeY = state === "password-hidden" ? -1 : mousePos.y * 5;
-  const eyeScale = state === "password-hidden" ? 1.15 : 1;
-  // Map the normalized caret progress (-1 at the start, 1 at the end)
-  // directly to the gaze target.
-  const typingCursorX = Math.max(-5.5, Math.min(5.5, typingProgress * 5.5));
-  const caretX = state === "email" ? typingCursorX : Math.max(-3.5, Math.min(3.5, typingProgress * 3.5));
-  const focused = state !== "idle";
-  const eyeOffsetX = eyeX + caretX;
-  const emailLookY = Math.max(-1.5, Math.min(2.5, typingProgress * 1.4));
-  const eyeOffsetY = state === "email" ? emailLookY : state === "password-hidden" ? 1 : eyeY;
-  const eyeBodyX = state === "email" ? 0 : eyeOffsetX * 0.34;
-  const eyeBodyY = state === "email" ? 0 : eyeOffsetY * 0.25;
-  const pupilX = state === "email"
-    ? Math.max(-5.5, Math.min(5.5, typingCursorX * 0.95))
-    : eyeOffsetX * 0.34;
-  const pupilY = state === "email"
-    ? Math.max(-1.5, Math.min(1.8, emailLookY * 0.65))
-    : eyeOffsetY * 0.42;
-  const eyeScaleWithExpression =
-    expression === "error" ? 0.9 : expression === "busy" ? 0.92 : eyeScale;
-  const eyeLidScaleY = isBlinking
-    ? 0.08
-    : expression === "shy"
-      ? 0.72
-      : expression === "busy"
-        ? 0.9
-        : expression === "error"
-          ? 0.86
-          : 1;
-  const pageRotateX = expression === "error" ? [0, -1.5, 1.5, -1, 0] : getRotateX();
-  const pageTranslateY = expression === "busy" ? -1 : getBookTranslateY();
-
-  // React cast needed for non-standard WebKit style props in some TS versions
-  type CSSPropertiesWithWebKit = React.CSSProperties & {
-    WebkitTransformStyle?: "preserve-3d" | "flat";
-    WebkitBackfaceVisibility?: "visible" | "hidden";
-  };
+  // Brow shapes share one path structure so they morph smoothly.
+  const brows =
+    expression === "error"
+      ? ["M56 52 Q66 47 76 45", "M124 45 Q134 47 144 52"]
+      : expression === "curious"
+        ? ["M56 46 Q66 40 76 44", "M124 44 Q134 40 144 46"]
+        : ["M56 50 Q66 45 76 49", "M124 49 Q134 45 144 50"];
 
   return (
-    <div
-      ref={containerRef}
-      className={`relative w-[112px] h-[80px] select-none ${className}`}
-      style={{ perspective: "1000px" }}
-      aria-hidden="true"
-    >
-      <AnimatePresence>
-        {(expression === "delighted" || expression === "busy") && (
-          <motion.div
-            key={expression}
-            initial={{ opacity: 0, scale: 0.4, rotate: -12 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-            exit={{ opacity: 0, scale: 0.5 }}
-            transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 280, damping: 14 }}
-            className="pointer-events-none absolute -right-1 -top-1 z-20 text-[13px] font-black text-amber-400"
-          >
-             {expression === "busy" ? "· · ·" : "•"}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Ground shadow and a restrained open-book glow give the mascot physical
-          presence without adding visual noise to the form. */}
+    <div ref={ref} className={`relative h-[132px] w-[176px] select-none ${className}`} aria-hidden="true">
       <motion.div
-        className="pointer-events-none absolute bottom-[-2px] left-1/2 z-0 h-2 w-[68px] -translate-x-1/2 rounded-full bg-emerald-950/25 blur-[5px]"
-        animate={{
-          opacity: expression === "busy" ? 0.12 : expression === "shy" ? 0.3 : 0.22,
-          scaleX: expression === "shy" ? 0.72 : expression === "delighted" ? 1.08 : 1,
-        }}
-        transition={smoothEase}
-      />
-      <motion.div
-        className="pointer-events-none absolute left-1/2 top-[9px] z-0 h-[62px] w-[70px] -translate-x-1/2 rounded-full bg-emerald-300/10 blur-[14px]"
-        animate={{
-          opacity: state === "password-hidden" ? 0.85 : expression === "busy" ? 0.18 : 0.35,
-          scale: state === "password-hidden" ? 1.06 : 0.9,
-        }}
-        transition={smoothEase}
-      />
-
-      <motion.div
-        className="relative z-10 w-full h-full flex justify-center"
-        animate={{
-          rotateX: pageRotateX,
-          y: pageTranslateY,
-          scale: expression === "busy" ? 0.98 : 1,
-          rotateZ: expression === "calm" ? [0, -0.55, 0.45, 0] : 0,
-        }}
-        transition={{
-          rotateX: smoothEase,
-          y: smoothEase,
-          scale: smoothEase,
-          rotateZ: reduced ? { duration: 0 } : { duration: 3.8, repeat: Infinity, ease: "easeInOut" },
-        }}
-        style={{ transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d" } as CSSPropertiesWithWebKit}
+        className="h-full w-full"
+        animate={
+          reduced
+            ? {}
+            : expression === "error"
+              ? { x: [0, -6, 6, -4, 4, 0], y: 0, rotate: 0 }
+              : expression === "busy"
+                ? { y: [0, -7, 0], x: 0, rotate: 0 }
+                : { y: [0, -3, 0], x: 0, rotate: expression === "curious" ? 0 : [0, -1, 0, 1, 0] }
+        }
+        transition={
+          reduced
+            ? { duration: 0 }
+            : expression === "error"
+              ? { duration: 0.45 }
+              : expression === "busy"
+                ? { duration: 0.55, repeat: Infinity, ease: "easeInOut" }
+                : { duration: 4.5, repeat: Infinity, ease: "easeInOut" }
+        }
       >
-        {/* Book Cover */}
-        <div className="absolute inset-0 flex justify-center" style={{ transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d", transform: "translateZ(-4px)" } as CSSPropertiesWithWebKit}>
-          <motion.div
-            className="relative w-[58px] h-[84px] -mt-[2px] rounded-l-md border border-emerald-950/60 origin-right shadow-sm"
-            style={{
-              background: "linear-gradient(145deg, hsl(161 58% 42%) 0%, hsl(161 52% 29%) 58%, hsl(161 55% 21%) 100%)",
-              boxShadow: "inset 3px 0 0 hsl(161 70% 58% / 0.18), 0 7px 12px hsl(161 52% 18% / 0.22)",
-            }}
-            animate={{ rotateY: getLeftRotateY() + 4 }}
-            transition={springConfig}
-          >
-            <span className="absolute inset-y-3 right-2 w-px bg-white/15" />
-            <span className="absolute bottom-2 left-3 h-px w-7 bg-white/15" />
-          </motion.div>
-          <motion.div
-            className="relative w-[58px] h-[84px] -mt-[2px] rounded-r-md border border-emerald-950/60 origin-left shadow-sm"
-            style={{
-              background: "linear-gradient(215deg, hsl(161 58% 42%) 0%, hsl(161 52% 29%) 58%, hsl(161 55% 21%) 100%)",
-              boxShadow: "inset -3px 0 0 hsl(161 70% 58% / 0.18), 0 7px 12px hsl(161 52% 18% / 0.22)",
-            }}
-            animate={{ rotateY: getRightRotateY() - 4 }}
-            transition={springConfig}
-          >
-            <span className="absolute inset-y-3 left-2 w-px bg-white/15" />
-            <span className="absolute bottom-2 right-3 h-px w-7 bg-white/15" />
-          </motion.div>
-        </div>
+        <svg viewBox="0 0 200 150" className="h-full w-full overflow-visible">
+          <defs>
+            <linearGradient id="pb-cover" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#14a374" />
+              <stop offset="1" stopColor="#0a7a57" />
+            </linearGradient>
+            <linearGradient id="pb-page-l" x1="1" y1="0" x2="0" y2="0">
+              <stop offset="0" stopColor="#efe9dc" />
+              <stop offset="0.18" stopColor="#fffdf8" />
+              <stop offset="1" stopColor="#fbf8f1" />
+            </linearGradient>
+            <linearGradient id="pb-page-r" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#efe9dc" />
+              <stop offset="0.18" stopColor="#fffdf8" />
+              <stop offset="1" stopColor="#fbf8f1" />
+            </linearGradient>
+            <radialGradient id="pb-shadow">
+              <stop offset="0" stopColor="#063c2a" stopOpacity="0.28" />
+              <stop offset="1" stopColor="#063c2a" stopOpacity="0" />
+            </radialGradient>
+          </defs>
 
-        {/* Paper block (creates physical page thickness) */}
-        <div className="absolute inset-0 flex justify-center pointer-events-none" style={{ transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d", transform: "translateZ(-2px)" } as CSSPropertiesWithWebKit}>
-           <motion.div
-             className="w-[54px] h-[78px] border-y border-l border-slate-300 rounded-l-sm mt-[1px] mr-[1px] origin-right"
-             style={{ background: "linear-gradient(90deg, #cbd5e1 0%, #f8fafc 16%, #e2e8f0 100%)", boxShadow: "inset 5px 0 8px rgb(255 255 255 / 0.7)" }}
-             animate={{ rotateY: getLeftRotateY() + 1.5 }}
-             transition={springConfig}
-           />
-           <motion.div
-             className="w-[54px] h-[78px] border-y border-r border-slate-300 rounded-r-sm mt-[1px] ml-[1px] origin-left"
-             style={{ background: "linear-gradient(270deg, #cbd5e1 0%, #f8fafc 16%, #e2e8f0 100%)", boxShadow: "inset -5px 0 8px rgb(255 255 255 / 0.7)" }}
-             animate={{ rotateY: getRightRotateY() - 1.5 }}
-             transition={springConfig}
-           />
-        </div>
+          {/* Ground shadow */}
+          <ellipse cx="100" cy="140" rx="70" ry="8" fill="url(#pb-shadow)" />
 
-        {/* Top Pages (Main visual) */}
-        <div className="absolute inset-0 flex justify-center" style={{ transformStyle: "preserve-3d", WebkitTransformStyle: "preserve-3d" } as CSSPropertiesWithWebKit}>
-          <motion.div
-             className="w-[54px] h-[78px] mt-[1px] border-y border-l border-slate-200 rounded-l-sm origin-right relative overflow-hidden flex flex-col items-end pt-3 pr-3"
-            animate={{ rotateY: getLeftRotateY() }}
-            transition={springConfig}
-             style={{
-               backfaceVisibility: "hidden",
-               WebkitBackfaceVisibility: "hidden",
-               background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 72%, #e2e8f0 100%)",
-               boxShadow: "inset -7px 0 13px rgb(15 23 42 / 0.05), 0 2px 3px rgb(15 23 42 / 0.1)",
-             } as CSSPropertiesWithWebKit}
-          >
-             <span
-               className="pointer-events-none absolute left-0 top-0 h-3.5 w-3.5 bg-slate-100/90"
-               style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
-             />
-             <span className="pointer-events-none absolute bottom-2 left-3 h-px w-8 bg-slate-300/60" />
-             <span className="pointer-events-none absolute bottom-4 left-5 h-px w-5 bg-slate-200/80" />
-            <motion.div
-              className="absolute top-[7px] right-[9px] h-1 w-3 rounded-full bg-slate-700/75 origin-right"
-              animate={{
-                 x: state === "email" ? typingCursorX * 0.2 : 0,
-                rotate: expression === "curious" ? -18 : expression === "shy" ? 12 : expression === "error" ? 10 : -4,
-                scaleX: expression === "busy" ? 0.75 : 1,
-              }}
-              transition={eyeTransition}
-            />
-            {/* Left Eye / Bookmark */}
-            <motion.div
-               className="relative w-3.5 h-3.5 rounded-full shadow-[inset_2px_2px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(15,23,42,0.24)]"
-               style={{ background: "radial-gradient(circle at 34% 28%, #ffffff 0 11%, #64748b 12% 28%, #1e293b 48%, #0f172a 100%)" }}
-               animate={{
-                 x: eyeBodyX,
-                 y: eyeBodyY,
-                 scale: eyeScaleWithExpression,
-                 scaleY: eyeLidScaleY,
-                 rotate: expression === "busy" ? -8 : expression === "error" ? -5 : 0,
-               }}
-              transition={eyeTransition}
-            >
-               <motion.span
-                 className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-950 shadow-[0_0_0_1px_rgba(15,23,42,0.16)]"
-                 animate={{ x: pupilX, y: pupilY }}
-                 transition={eyeTransition}
-               />
-              <motion.span
-                className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-white/75"
-                animate={{ opacity: focused ? 0.95 : 0.65 }}
-                transition={{ duration: 0.2 }}
-              />
-            </motion.div>
-            <motion.div
-              className="h-1 rounded-full bg-slate-100"
-              animate={{ width: focused ? 30 : 28, opacity: focused ? 0.9 : 0.65 }}
-              transition={{ duration: 0.25 }}
-            />
-            <motion.div
-              className="h-1 rounded-full bg-slate-100"
-              animate={{ width: focused ? 38 : 36, opacity: focused ? 0.8 : 0.55 }}
-              transition={{ duration: 0.25, delay: 0.02 }}
-            />
-            <div className="h-1 w-5 rounded-full bg-slate-100/70" />
-          </motion.div>
+          {/* Covers */}
+          <path d="M100 30 C80 22 46 20 16 28 Q11 29 11 34 L11 118 Q11 123 16 122 C46 116 80 118 100 128 Z" fill="url(#pb-cover)" />
+          <path d="M100 30 C120 22 154 20 184 28 Q189 29 189 34 L189 118 Q189 123 184 122 C154 116 120 118 100 128 Z" fill="url(#pb-cover)" />
 
-          <motion.div
-             className="w-[54px] h-[78px] mt-[1px] border-y border-r border-slate-200 rounded-r-sm origin-left relative overflow-hidden flex flex-col items-start pt-3 pl-3"
-            animate={{ rotateY: getRightRotateY() }}
-            transition={springConfig}
-             style={{
-               backfaceVisibility: "hidden",
-               WebkitBackfaceVisibility: "hidden",
-               background: "linear-gradient(225deg, #ffffff 0%, #f8fafc 72%, #e2e8f0 100%)",
-               boxShadow: "inset 7px 0 13px rgb(15 23 42 / 0.05), 0 2px 3px rgb(15 23 42 / 0.1)",
-             } as CSSPropertiesWithWebKit}
-          >
-             <span
-               className="pointer-events-none absolute right-0 top-0 h-3.5 w-3.5 bg-slate-100/90"
-               style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%)" }}
-             />
-             <span className="pointer-events-none absolute bottom-2 right-3 h-px w-8 bg-slate-300/60" />
-             <span className="pointer-events-none absolute bottom-4 right-5 h-px w-5 bg-slate-200/80" />
-            <motion.div
-              className="absolute top-[7px] left-[9px] h-1 w-3 rounded-full bg-slate-700/75 origin-left"
-              animate={{
-                 x: state === "email" ? typingCursorX * 0.2 : 0,
-                rotate: expression === "curious" ? 18 : expression === "shy" ? -12 : expression === "error" ? -10 : 4,
-                scaleX: expression === "busy" ? 0.75 : 1,
-              }}
-              transition={eyeTransition}
-            />
-            {/* Right Eye / Bookmark */}
-            <motion.div
-               className="relative w-3.5 h-3.5 rounded-full shadow-[inset_-2px_2px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(15,23,42,0.24)]"
-               style={{ background: "radial-gradient(circle at 34% 28%, #ffffff 0 11%, #64748b 12% 28%, #1e293b 48%, #0f172a 100%)" }}
-               animate={{
-                 x: eyeBodyX,
-                 y: eyeBodyY,
-                 scale: eyeScaleWithExpression,
-                 scaleY: eyeLidScaleY,
-                 rotate: expression === "busy" ? 8 : expression === "error" ? 5 : 0,
-               }}
-              transition={eyeTransition}
-            >
-               <motion.span
-                 className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-950 shadow-[0_0_0_1px_rgba(15,23,42,0.16)]"
-                 animate={{ x: pupilX, y: pupilY }}
-                 transition={eyeTransition}
-               />
-              <motion.span
-                className="absolute -left-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-white/75"
-                animate={{ opacity: focused ? 0.95 : 0.65 }}
-                transition={{ duration: 0.2 }}
-              />
-            </motion.div>
-            <motion.div
-              className="h-1 rounded-full bg-slate-100"
-              animate={{ width: focused ? 38 : 36, opacity: focused ? 0.9 : 0.65 }}
-              transition={{ duration: 0.25 }}
-            />
-            <motion.div
-              className="h-1 rounded-full bg-slate-100"
-              animate={{ width: focused ? 22 : 20, opacity: focused ? 0.8 : 0.55 }}
-              transition={{ duration: 0.25, delay: 0.02 }}
-            />
-            <div className="h-1 w-8 rounded-full bg-slate-100/70" />
-          </motion.div>
-        </div>
+          {/* Page block edges */}
+          <path d="M100 123 C80 114 48 112 20 117 L20 106 C48 100 80 102 100 112 Z" fill="#e6dfcf" />
+          <path d="M100 123 C120 114 152 112 180 117 L180 106 C152 100 120 102 100 112 Z" fill="#e6dfcf" />
 
-      </motion.div>
+          {/* Pages */}
+          <path d="M100 32 C80 24 50 22 22 29 L20 112 C48 106 80 108 100 118 Z" fill="url(#pb-page-l)" />
+          <path d="M100 32 C120 24 150 22 178 29 L180 112 C152 106 120 108 100 118 Z" fill="url(#pb-page-r)" />
+          <path d="M100 32 L100 118" stroke="#d9d1bf" strokeWidth="1.2" />
 
-      {/* Privacy cue: make the closed-book state communicate protection,
-          not only a changed facial expression. */}
-      <AnimatePresence>
-        {state === "password-visible" && (
-          <motion.div
-            key="privacy-lock"
-            initial={{ opacity: 0, scale: 0.65, y: -4, rotate: -8 }}
-            animate={{ opacity: 1, scale: 1, y: 0, rotate: 0 }}
-            exit={{ opacity: 0, scale: 0.65, y: -3, rotate: 8 }}
-            transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 330, damping: 17 }}
-            className="pointer-events-none absolute -right-1 top-1 z-30 flex h-6 w-6 items-end justify-center"
-            aria-hidden="true"
-          >
-            <span className="absolute top-0 h-3 w-3.5 rounded-t-full border-[2px] border-emerald-800/85 border-b-0" />
-            <span className="relative mb-0.5 block h-3.5 w-5 rounded-[4px] border border-emerald-950/50 bg-emerald-700 shadow-[0_2px_4px_rgba(15,23,42,0.2)]">
-              <span className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-100/90" />
-            </span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          {/* Faint text lines */}
+          <g stroke="#e9e3d6" strokeWidth="2" strokeLinecap="round" fill="none">
+            <path d="M34 98 C52 95 72 96 88 100" />
+            <path d="M112 100 C128 96 148 95 166 98" />
+          </g>
 
-      {/* Keep the expression above the 3D page layers. The pages use
-          overflow-hidden, so putting the mouth inside them makes it disappear. */}
-      <motion.div
-        className="pointer-events-none absolute left-1/2 top-[57px] z-30 flex -translate-x-1/2 items-center justify-center"
-        animate={{
-          y: getBookTranslateY() + (expression === "curious" ? 1 : expression === "shy" ? 2 : expression === "busy" ? -1 : 0),
-          scale: expression === "error" ? 0.98 : expression === "delighted" ? 1.05 : 1,
-        }}
-        transition={smoothEase}
-      >
-        <motion.span
-          className="absolute -left-[28px] h-2.5 w-4 rounded-full bg-rose-300/80 blur-[0.2px]"
-          animate={{
-            opacity: expression === "calm" || expression === "shy" ? 0.65 : 1,
-            scaleX: expression === "error" ? 1.25 : 1,
-          }}
-          transition={smoothEase}
-        />
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={expression}
-            initial={{ opacity: 0, scale: 0.55, y: 2 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.55, y: -1 }}
-            transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 300, damping: 18 }}
-            className={`drop-shadow-[0_1px_1px_rgba(15,23,42,0.16)] ${
-              expression === "delighted"
-                ? "h-3.5 w-6 rounded-b-full border-x-2 border-b-[3px] border-slate-700 bg-rose-100/70"
-                : expression === "curious"
-                  ? "h-4 w-4 rounded-full border-[2.5px] border-slate-700 bg-white/50"
-                  : expression === "shy"
-                    ? "h-2 w-5 rounded-t-full border-t-[3px] border-slate-700/90"
-                    : expression === "error"
-                      ? "h-2.5 w-6 rounded-t-full border-t-[3px] border-slate-700"
-                      : expression === "busy"
-                        ? "h-2 w-5 rounded-full bg-slate-700/85"
-                        : "h-2.5 w-5 rounded-b-full border-b-[3px] border-slate-700/90"
-            }`}
+          {/* Bookmark ribbon */}
+          <motion.path
+            d="M139 24 L139 52 L145 46 L151 52 L151 23"
+            fill="#ff8f6b"
+            style={{ originX: "145px", originY: "24px" }}
+            animate={reduced ? {} : { rotate: expression === "error" ? 0 : [0, 3, 0, -2, 0] }}
+            transition={reduced ? { duration: 0 } : { duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
           />
-        </AnimatePresence>
-        <motion.span
-          className="absolute -right-[28px] h-2.5 w-4 rounded-full bg-rose-300/80 blur-[0.2px]"
-          animate={{
-            opacity: expression === "calm" || expression === "shy" ? 0.65 : 1,
-            scaleX: expression === "error" ? 1.25 : 1,
-          }}
-          transition={smoothEase}
-        />
-      </motion.div>
 
-      <AnimatePresence>
-        {expression === "error" && (
-          <motion.div
-            key="error-spark"
-            initial={{ opacity: 0, scale: 0.6, y: 3 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.6 }}
-            transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 16 }}
-            className="pointer-events-none absolute -left-1 top-1 z-20 text-[11px] font-black text-rose-400"
-          >
-            !
-          </motion.div>
-        )}
-      </AnimatePresence>
+          {/* Cheeks */}
+          <motion.g animate={{ opacity: expression === "shield" || expression === "content" || expression === "busy" ? 0.95 : 0.6 }} transition={soft}>
+            <ellipse cx="50" cy="86" rx="9" ry="5" fill="#ffb4a8" />
+            <ellipse cx="150" cy="86" rx="9" ry="5" fill="#ffb4a8" />
+          </motion.g>
+
+          {/* Brows */}
+          <motion.g animate={{ opacity: eyesShut ? 0 : 1 }} transition={soft}>
+            {brows.map((d, i) => (
+              <motion.path
+                key={i}
+                initial={false}
+                animate={{ d }}
+                transition={spring}
+                stroke="#2b2b2e"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                fill="none"
+              />
+            ))}
+          </motion.g>
+
+          {/* Eyes */}
+          {[66, 134].map((cx) => (
+            <g key={cx}>
+              <AnimatePresence initial={false}>
+                {eyesShut ? (
+                  <motion.path
+                    key="shut"
+                    d={`M${cx - 10} 70 Q${cx} 60 ${cx + 10} 70`}
+                    stroke="#2b2b2e"
+                    strokeWidth="3.4"
+                    strokeLinecap="round"
+                    fill="none"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={soft}
+                  />
+                ) : (
+                  <motion.g
+                    key="open"
+                    style={{ originX: `${cx}px`, originY: "68px" }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1, scaleY: lid }}
+                    exit={{ opacity: 0 }}
+                    transition={blink ? { duration: 0.06 } : soft}
+                  >
+                    <ellipse cx={cx} cy="68" rx="12.5" ry="13.5" fill="#ffffff" stroke="#2b2b2e" strokeWidth="2.6" />
+                    <motion.g animate={{ x: pupil.x, y: pupil.y }} transition={spring}>
+                      <circle cx={cx} cy="68" r="6.8" fill="#1d1d1f" />
+                      <circle cx={cx + 2.4} cy="65.2" r="2.2" fill="#ffffff" />
+                    </motion.g>
+                  </motion.g>
+                )}
+              </AnimatePresence>
+            </g>
+          ))}
+
+          {/* Mouth */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.g
+              key={expression}
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              style={{ originX: "100px", originY: "92px" }}
+              transition={soft}
+            >
+              {expression === "calm" && (
+                <path d="M90 89 Q100 98 110 89" stroke="#2b2b2e" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+              )}
+              {expression === "curious" && <ellipse cx="100" cy="93" rx="4.5" ry="5.5" fill="#2b2b2e" />}
+              {(expression === "content" || expression === "busy") && (
+                <g>
+                  <path d="M88 87 Q100 90 112 87 Q110 103 100 103 Q90 103 88 87 Z" fill="#2b2b2e" stroke="#2b2b2e" strokeWidth="2" strokeLinejoin="round" />
+                  <path d="M93 98 Q100 94 107 98 Q104 102 100 102 Q96 102 93 98 Z" fill="#ff8f8f" />
+                </g>
+              )}
+              {expression === "shield" && (
+                <path d="M92 94 Q96 90 100 94 Q104 98 108 94" stroke="#2b2b2e" strokeWidth="3" strokeLinecap="round" fill="none" />
+              )}
+              {expression === "error" && (
+                <path d="M90 97 Q100 88 110 97" stroke="#2b2b2e" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+              )}
+            </motion.g>
+          </AnimatePresence>
+
+          {/* Sweat drop on error */}
+          <AnimatePresence>
+            {expression === "error" && (
+              <motion.path
+                key="sweat"
+                d="M160 40 Q166 50 160 54 Q154 50 160 40 Z"
+                fill="#8ecdf5"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={soft}
+              />
+            )}
+          </AnimatePresence>
+
+          {/* Hands: rest on the page edges, cover the eyes while the password is shown */}
+          {[
+            { rest: { x: 34, y: 116 }, up: { x: 66, y: 66 }, flip: 1 },
+            { rest: { x: 166, y: 116 }, up: { x: 134, y: 66 }, flip: -1 },
+          ].map(({ rest, up, flip }) => (
+            <motion.g
+              key={rest.x}
+              initial={false}
+              animate={{
+                x: shielding ? up.x : rest.x,
+                y: shielding ? up.y : rest.y,
+                rotate: shielding ? flip * -8 : flip * 18,
+                scale: shielding ? 1.22 : 1,
+              }}
+              transition={spring}
+            >
+              <ellipse cx="0" cy="0" rx="17" ry="13" fill="#0c8d64" stroke="#075f43" strokeWidth="2" />
+              <ellipse cx={flip * -12} cy="-6" rx="6" ry="5" fill="#0c8d64" stroke="#075f43" strokeWidth="2" />
+              <path d={`M${flip * -4} -6 L${flip * -4} 4 M${flip * 3} -7 L${flip * 3} 5`} stroke="#075f43" strokeWidth="1.6" strokeLinecap="round" opacity="0.6" />
+            </motion.g>
+          ))}
+        </svg>
+      </motion.div>
     </div>
   );
 }
