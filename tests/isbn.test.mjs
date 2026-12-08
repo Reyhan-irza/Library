@@ -150,3 +150,55 @@ test("classifyScan keeps sticker symbologies as stickers even when digits pass I
   assert.equal(typed.copyFallback, "0000021571");
   assert.equal(classifyScan("9786020332956").copyFallback, undefined);
 });
+
+const ONESEARCH_RSS = `<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0"><channel>
+<title>Results for 9789795450085</title>
+<item><title>Manajemen proyek</title><link>https://onesearch.id/Record/IOS2847.INLIS000000000050666</link><author>Santoso, Budi</author><dc:format>Other</dc:format><dc:creator>Santoso, Budi</dc:creator></item>
+<item><title>MANAJEMEN PROYEK</title><author>BUDI SANTOSA</author><dc:format>Book:Book</dc:format><dc:date>2003</dc:date></item>
+<item><title>Manajemen proyek /</title><author>Santosa, Budi, 1965-</author><dc:date>2003</dc:date></item>
+<item><title>Statistika &amp; probabilitas</title><author>Lain, Orang</author><dc:date>1999</dc:date></item>
+</channel></rss>`;
+
+test("parses OneSearch RSS and picks the title most libraries agree on", async () => {
+  const { parseOneSearchRss } = await import("../src/lib/isbn.ts");
+  const meta = parseOneSearchRss(ONESEARCH_RSS);
+  assert.equal(meta.title, "Manajemen proyek");
+  assert.equal(meta.author, "Budi Santoso");
+  assert.equal(meta.year, 2003);
+  assert.equal(meta.source, "OneSearch Perpusnas");
+  assert.equal(parseOneSearchRss("<rss><channel><title>Results</title></channel></rss>"), null);
+});
+
+test("shouting-only records are title-cased; entities decoded", async () => {
+  const { parseOneSearchRss } = await import("../src/lib/isbn.ts");
+  const meta = parseOneSearchRss(`<rss><channel><item><title>BOBO : MAJALAH ANAK &amp; REMAJA</title><author>KOMPAS GRAMEDIA</author></item></channel></rss>`);
+  assert.equal(meta.title, "Bobo : Majalah Anak & Remaja");
+  assert.equal(meta.author, "Kompas Gramedia");
+});
+
+test("isbn13To10 converts 978 ISBNs only", async () => {
+  const { isbn13To10 } = await import("../src/lib/isbn.ts");
+  assert.equal(isbn13To10("9789795450085"), "9795450085");
+  assert.equal(isbn13To10("9780306406157"), "0306406152");
+  assert.equal(isbn13To10("9791234567896"), null);
+});
+
+test("lookupIsbnDetailed falls back to OneSearch when Google and Open Library have nothing", async () => {
+  const { lookupIsbnDetailed } = await import("../src/lib/isbn.ts");
+  const calls = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    if (String(url).includes("googleapis")) return new Response(JSON.stringify({ totalItems: 0 }), { status: 200 });
+    if (String(url).includes("openlibrary")) return new Response("{}", { status: 200 });
+    return new Response(ONESEARCH_RSS, { status: 200 });
+  };
+  try {
+    const { meta } = await lookupIsbnDetailed("9789795450085");
+    assert.equal(meta.title, "Manajemen proyek");
+    assert.ok(calls.some((u) => u.startsWith("https://onesearch.id/Search/Results?lookfor=9789795450085")));
+  } finally {
+    globalThis.fetch = original;
+  }
+});
