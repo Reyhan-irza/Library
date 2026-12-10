@@ -1,5 +1,6 @@
 import { Link } from "wouter";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
+import { useReducedMotion } from "framer-motion";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -33,6 +34,7 @@ import {
 } from "@/components/vireon-showcase";
 import { gsap, MOTION_OK, ScrollTrigger, SplitText, useGSAP } from "@/lib/gsap";
 import { useSmoothPage } from "@/hooks/use-smooth-page";
+import { horizontalLoop } from "@/lib/horizontal-loop";
 import "./landing.css";
 
 // ─── Hero ────────────────────────────────────────────────────────────────────
@@ -184,7 +186,7 @@ function Statement() {
   return (
     <section id="about" data-statement className="vx-dark flex min-h-[100svh] scroll-mt-12 items-center py-24">
       <div className="mx-auto max-w-[980px] px-6">
-        <p className="vx-eyebrow mb-6">Bukan sekadar daftar buku</p>
+        <p className="vx-eyebrow mb-6">Tentang VIREON</p>
         <p data-statement-text className="vx-headline text-[clamp(1.75rem,4.6vw,3.5rem)] leading-[1.14]">
           {STATEMENT}
         </p>
@@ -242,10 +244,10 @@ function Numbers() {
   return (
     <section className="vx-dark border-t border-white/10 pb-28 pt-20 sm:pb-36" aria-label="Statistik perpustakaan">
       <div className="mx-auto max-w-[980px] px-6">
+        <h2 data-lines className="vx-title max-w-[18ch]">Hari ini di perpustakaan.</h2>
         <Reveal>
-          <h2 className="vx-title max-w-[18ch]">Angka yang nyata, bukan hiasan.</h2>
           <p className="vx-body mt-3 max-w-[46ch]">
-            Langsung dari database perpustakaan dan diperbarui otomatis setiap 30 detik.
+            Diambil langsung dari database perpustakaan dan diperbarui setiap 30 detik.
           </p>
         </Reveal>
 
@@ -269,7 +271,7 @@ function Numbers() {
             ? "Mengambil data perpustakaan…"
             : isError
               ? stats
-                ? "Menampilkan data terakhir — pembaruan belum berhasil."
+                ? "Menampilkan data terakhir. Pembaruan belum berhasil."
                 : "Data perpustakaan belum dapat dimuat."
               : "Tersambung ke data langsung"}
           {isError && (
@@ -306,7 +308,7 @@ const STEPS = [
   {
     kicker: "Pantau",
     title: "Satu kode untuk mengikuti setiap langkah.",
-    body: "Dari menunggu persetujuan sampai buku kembali ke rak — cek statusnya kapan saja dengan kode permintaan.",
+    body: "Dari menunggu persetujuan sampai buku kembali ke rak. Cek statusnya kapan saja dengan kode permintaan.",
   },
 ] as const;
 
@@ -328,7 +330,7 @@ function Journey() {
               {STEPS.map((step, i) => (
                 <li key={step.kicker} data-step className="vx-journey-step">
                   <p className="font-mono text-[0.8125rem] text-[#6e6e73]">
-                    0{i + 1} — {step.kicker}
+                    0{i + 1} · {step.kicker}
                   </p>
                   <h2 className="vx-title mt-3 max-w-[18ch]">{step.title}</h2>
                   <p className="vx-body mt-4 max-w-[40ch]">{step.body}</p>
@@ -367,6 +369,38 @@ function Journey() {
   );
 }
 
+// ─── Running text ────────────────────────────────────────────────────────────
+// Two bands that drift in opposite directions. Scrolling speeds them up and
+// flips them to follow the scroll direction (see runningText below).
+
+const RUN_ROWS = [
+  ["Katalog publik", "Pinjam tanpa antre", "Scan ISBN & stiker", "Kode status"],
+  ["Rak terpetakan", "Denda otomatis", "Laporan per periode", "Aplikasi Android"],
+];
+
+function RunningText() {
+  return (
+    <section data-running className="vx-alt overflow-hidden pb-6 pt-16 sm:pt-24" aria-label={RUN_ROWS.flat().join(", ")}>
+      {RUN_ROWS.map((row, r) => (
+        <div key={r} className="vx-marquee" aria-hidden="true">
+          <div data-marquee-track className="vx-marquee-track">
+            {[0, 1].map((copy) => (
+              <div key={copy} data-marquee-skew className={`vx-marquee-item ${r === 1 ? "vx-marquee-outline" : ""}`}>
+                {row.map((word) => (
+                  <Fragment key={word}>
+                    <span>{word}</span>
+                    <span className="inline-block h-[0.22em] w-[0.22em] shrink-0 rounded-full bg-[#0a8a63]" />
+                  </Fragment>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 // ─── Highlights (bento) ──────────────────────────────────────────────────────
 
 function Shelf({ books }: { books: PublicCatalogBook[] }) {
@@ -395,12 +429,14 @@ function Highlights() {
   return (
     <section id="features" className="vx-alt vx-wash scroll-mt-12 pb-24 pt-4 sm:pb-32">
       <div className="mx-auto max-w-[1024px] px-4 sm:px-6">
-        <Reveal className="px-2 pb-12 pt-16 sm:pt-24">
-          <h2 className="vx-headline max-w-[16ch]">Semua yang dibutuhkan ruang baca.</h2>
+        <div className="px-2 pb-12 pt-16 sm:pt-24">
+          <h2 data-lines className="vx-headline max-w-[16ch]">Semua yang dibutuhkan ruang baca.</h2>
+          <Reveal>
           <p className="vx-lead mt-4 max-w-[40ch]">
             Untuk pembaca yang ingin cepat menemukan buku, dan pustakawan yang ingin semuanya tercatat.
           </p>
-        </Reveal>
+          </Reveal>
+        </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-6 md:gap-5">
           {/* Catalog */}
@@ -409,7 +445,7 @@ function Highlights() {
               <p className="vx-eyebrow">Katalog publik</p>
               <h3 className="vx-title mx-auto mt-2 max-w-[20ch]">Terbuka untuk siapa saja. Tanpa akun.</h3>
               <p className="vx-body mx-auto mt-3 max-w-[48ch]">
-                Sampul, pengarang, kategori, rak, dan jumlah eksemplar yang tersedia — semuanya bisa dilihat sebelum datang.
+                Sampul, pengarang, kategori, rak, dan jumlah eksemplar yang tersedia bisa dicek sebelum datang ke perpustakaan.
               </p>
               <Link href="/catalog" className="vx-link mt-5">
                 Buka katalog <ChevronRight className="h-4 w-4" />
@@ -418,8 +454,13 @@ function Highlights() {
             </div>
           </Reveal>
 
+        </div>
+
+        {/* On phones these six become an endless swipeable strip. */}
+        <div data-loop className="vx-loop mt-4 md:mt-5 md:grid md:grid-cols-6 md:gap-5">
           {/* Borrow request */}
-          <Reveal className="md:col-span-3">
+          <div data-panel className="md:col-span-3">
+          <Reveal className="h-full">
             <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
               <ArrowLeftRight className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
               <Person name="student-reading" className="absolute -right-3 top-6 h-28 w-auto opacity-95 sm:h-32" />
@@ -443,9 +484,11 @@ function Highlights() {
               </div>
             </div>
           </Reveal>
+          </div>
 
           {/* Request code */}
-          <Reveal className="md:col-span-3" delay={0.05}>
+          <div data-panel className="md:col-span-3">
+          <Reveal className="h-full">
             <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
               <Clock3 className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
               <h3 className="vx-title mt-5 text-[1.75rem]">Satu kode. Semua jawaban.</h3>
@@ -462,9 +505,11 @@ function Highlights() {
               </div>
             </div>
           </Reveal>
+          </div>
 
           {/* Workspace */}
-          <Reveal className="md:col-span-4">
+          <div data-panel className="md:col-span-4">
+          <Reveal className="h-full">
             <div className="vx-tile vx-tile-paper flex h-full flex-col p-8 sm:p-10">
               <p className="vx-eyebrow text-[0.9375rem]">Ruang kerja pustakawan</p>
               <h3 className="vx-title mt-2 max-w-[20ch]">Sirkulasi yang tidak pernah kehilangan jejak.</h3>
@@ -472,7 +517,7 @@ function Highlights() {
                 {[
                   { label: "Menunggu persetujuan", tone: "bg-amber-500" },
                   { label: "Sedang dipinjam", tone: "bg-[#0a8a63]" },
-                  { label: "Terlambat — denda dihitung otomatis", tone: "bg-rose-500" },
+                  { label: "Terlambat, denda dihitung otomatis", tone: "bg-rose-500" },
                   { label: "Dikembalikan ke rak", tone: "bg-[#6e6e73]" },
                 ].map(({ label, tone }) => (
                   <div key={label} className="flex items-center gap-3 py-3.5 text-[0.9375rem] font-medium">
@@ -483,9 +528,11 @@ function Highlights() {
               </div>
             </div>
           </Reveal>
+          </div>
 
           {/* Roles */}
-          <Reveal className="md:col-span-2" delay={0.05}>
+          <div data-panel className="md:col-span-2">
+          <Reveal className="h-full">
             <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
               <Users className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
               <h3 className="vx-title mt-5 text-[1.75rem]">Akses sesuai peran.</h3>
@@ -496,9 +543,11 @@ function Highlights() {
               </div>
             </div>
           </Reveal>
+          </div>
 
           {/* Racks */}
-          <Reveal className="md:col-span-3">
+          <div data-panel className="md:col-span-3">
+          <Reveal className="h-full">
             <div className="vx-tile flex h-full flex-col p-8 sm:p-10">
               <Library className="h-7 w-7 text-[#0a8a63]" strokeWidth={1.8} aria-hidden="true" />
               <h3 className="vx-title mt-5 text-[1.75rem]">Setiap rak, terpetakan.</h3>
@@ -513,9 +562,11 @@ function Highlights() {
               </div>
             </div>
           </Reveal>
+          </div>
 
           {/* Reports */}
-          <Reveal className="md:col-span-3" delay={0.05}>
+          <div data-panel className="md:col-span-3">
+          <Reveal className="h-full">
             <div className="vx-tile vx-tile-dark flex h-full flex-col p-8 sm:p-10">
               <BarChart3 className="h-7 w-7 text-[#3ddc97]" strokeWidth={1.8} aria-hidden="true" />
               <h3 className="vx-title mt-5 text-[1.75rem]">Laporan siap dibaca.</h3>
@@ -527,6 +578,12 @@ function Highlights() {
               </div>
             </div>
           </Reveal>
+          </div>
+        </div>
+        <div data-loop-dots className="vx-loop-dots mt-5 flex justify-center gap-1.5 md:hidden">
+          {Array.from({ length: 6 }, (_, i) => (
+            <button key={i} type="button" data-loop-dot className="vx-loop-dot" aria-label={`Tampilkan fitur ${i + 1}`} data-active={i === 0} />
+          ))}
         </div>
       </div>
     </section>
@@ -540,15 +597,15 @@ function AndroidSection() {
   return (
     <section id="android" className="vx-dark scroll-mt-12 overflow-hidden pt-24 sm:pt-32">
       <div className="mx-auto max-w-[1024px] px-6 text-center">
+        <p className="vx-eyebrow inline-flex items-center gap-2">
+          <Smartphone className="h-4 w-4" aria-hidden="true" /> VIREON untuk Android
+        </p>
+        <h2 data-lines className="vx-headline mx-auto mt-3 max-w-[14ch]">
+          Perpustakaan, <span className="vx-gradient-text">di saku Anda.</span>
+        </h2>
         <Reveal>
-          <p className="vx-eyebrow inline-flex items-center gap-2">
-            <Smartphone className="h-4 w-4" aria-hidden="true" /> VIREON untuk Android
-          </p>
-          <h2 className="vx-headline mx-auto mt-3 max-w-[14ch]">
-            Perpustakaan, <span className="vx-gradient-text">di saku Anda.</span>
-          </h2>
           <p className="vx-lead mx-auto mt-5 max-w-[38ch]">
-            Katalog, permintaan pinjam, dan ruang kerja yang sama — dibuat ulang untuk layar ponsel.
+            Katalog, permintaan pinjam, dan ruang kerja yang sama, disusun ulang untuk layar ponsel. Bisa scan ISBN dan stiker buku langsung dari kamera.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
             <Link href="/download" className="vx-btn vx-btn-primary" data-testid="link-android-download">
@@ -584,33 +641,178 @@ function AndroidSection() {
 }
 
 // ─── Final CTA ───────────────────────────────────────────────────────────────
+// A pile of real books from the catalog assembles in 3D as you scroll, and
+// the last word of the headline keeps melting into the next.
+
+const STACK = [
+  { w: 300, d: 200, t: 38, dx: -6, ry: 4 },
+  { w: 270, d: 186, t: 30, dx: 10, ry: -7 },
+  { w: 286, d: 194, t: 26, dx: -12, ry: 9 },
+  { w: 250, d: 176, t: 34, dx: 4, ry: -3 },
+  { w: 264, d: 182, t: 24, dx: -4, ry: 12 },
+  { w: 236, d: 168, t: 30, dx: 8, ry: -10 },
+  { w: 218, d: 158, t: 22, dx: -2, ry: 5 },
+];
+
+const STACK_COLORS = [
+  ["#0f3d33", "#e9d8a6"],
+  ["#7f2b2b", "#f6e7cb"],
+  ["#1d3557", "#f1faee"],
+  ["#2f2a24", "#e7c582"],
+  ["#264653", "#e9f5db"],
+  ["#b5562b", "#fff4e6"],
+  ["#5b3a6b", "#f3e8ff"],
+] as const;
+
+const STACK_FALLBACK = ["Sejarah Indonesia", "Biologi XI", "Kamus Bahasa", "Atlas Dunia", "Kumpulan Puisi", "Fisika Dasar", "Cerita Rakyat"];
+
+function BookStack({ books }: { books: PublicCatalogBook[] }) {
+  let bottom = 0;
+  return (
+    <div className="vx-stack-stage relative mx-auto h-[250px] w-full sm:h-[330px]" aria-hidden="true">
+      <div className="absolute inset-x-0 bottom-[28px] flex origin-bottom scale-[0.72] justify-center sm:bottom-[36px] sm:scale-100">
+        <div className="vx-stack-shadow" />
+        <div data-stack className="vx-stack h-0 w-0">
+          {STACK.map((b, i) => {
+            const [bg, fg] = STACK_COLORS[i % STACK_COLORS.length];
+            const title = books[i]?.title ?? STACK_FALLBACK[i];
+            const style = { width: b.w, height: b.t, marginLeft: -b.w / 2, bottom };
+            bottom += b.t;
+            const cover = { background: bg, width: b.w, height: b.d, top: (b.t - b.d) / 2 };
+            return (
+              <div
+                key={i}
+                data-book
+                data-dx={b.dx}
+                data-ry={b.ry}
+                className="vx-book3d"
+                style={{ ...style, transform: `translateX(${b.dx}px) rotateY(${b.ry}deg)` }}
+              >
+                <i className="f-spine" style={{ width: b.w, height: b.t, background: bg, color: fg, fontSize: b.t * 0.4, transform: `translateZ(${b.d / 2}px)` }}>
+                  <span className="truncate pl-[8%]">{title}</span>
+                  <span className="pr-[8%] text-[0.75em] opacity-70">VRN</span>
+                </i>
+                <i className="f-pages" style={{ width: b.w, height: b.t, transform: `rotateY(180deg) translateZ(${b.d / 2}px)` }} />
+                <i className="f-top" style={{ ...cover, transform: `rotateX(90deg) translateZ(${b.t / 2}px)` }} />
+                <i className="f-back" style={{ ...cover, transform: `rotateX(-90deg) translateZ(${b.t / 2}px)` }} />
+                <i className="f-pages" style={{ width: b.d, height: b.t, left: (b.w - b.d) / 2, transform: `rotateY(90deg) translateZ(${b.w / 2}px)` }} />
+                <i className="f-pages" style={{ width: b.d, height: b.t, left: (b.w - b.d) / 2, transform: `rotateY(-90deg) translateZ(${b.w / 2}px)` }} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const MORPH_WORDS = ["buku.", "rak.", "kelas.", "sekolah."];
+
+/**
+ * One word blurs out while the next blurs in; an SVG alpha threshold turns
+ * the overlap into a liquid morph instead of a plain crossfade. Runs only
+ * while visible, and stays on the first word for reduced motion.
+ */
+function MorphWord() {
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const aRef = useRef<HTMLSpanElement>(null);
+  const bRef = useRef<HTMLSpanElement>(null);
+  const reduced = useReducedMotion();
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const a = aRef.current;
+    const b = bRef.current;
+    if (!wrap || !a || !b || reduced) return;
+
+    const MORPH = 1.1;
+    const HOLD = 1.9;
+    let index = 0;
+    let morph = 0;
+    let hold = HOLD;
+    let last = performance.now();
+    let frame = 0;
+    let running = false;
+
+    const paint = (f: number) => {
+      const g = 1 - f;
+      b.style.filter = `blur(${Math.min(8 / Math.max(f, 0.001) - 8, 60)}px)`;
+      b.style.opacity = `${Math.pow(f, 0.4)}`;
+      a.style.filter = `blur(${Math.min(8 / Math.max(g, 0.001) - 8, 60)}px)`;
+      a.style.opacity = `${Math.pow(g, 0.4)}`;
+    };
+    const settle = () => {
+      a.textContent = MORPH_WORDS[index % MORPH_WORDS.length];
+      b.textContent = MORPH_WORDS[(index + 1) % MORPH_WORDS.length];
+      a.style.filter = "none";
+      a.style.opacity = "1";
+      b.style.filter = "none";
+      b.style.opacity = "0";
+    };
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      hold -= dt;
+      if (hold <= 0) {
+        morph += dt;
+        const f = morph / MORPH;
+        if (f >= 1) {
+          index += 1;
+          morph = 0;
+          hold = HOLD;
+          settle();
+        } else {
+          paint(f);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+
+    settle();
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !running) {
+        running = true;
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      } else if (!entry.isIntersecting && running) {
+        running = false;
+        cancelAnimationFrame(frame);
+      }
+    });
+    io.observe(wrap);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [reduced]);
+
+  return (
+    <span ref={wrapRef} className="vx-morph" style={{ filter: "url(#vx-threshold)" }} aria-hidden="true">
+      <span className="invisible">{MORPH_WORDS.reduce((x, y) => (y.length > x.length ? y : x))}</span>
+      <span ref={aRef} className="vx-gradient-text text-left">{MORPH_WORDS[0]}</span>
+      <span ref={bRef} className="vx-gradient-text text-left" style={{ opacity: 0 }}>{MORPH_WORDS[1]}</span>
+    </span>
+  );
+}
 
 function FinalCTA() {
+  const { books } = useShowcaseBooks(7);
   return (
-    <section data-final className="vx-aurora vx-wash-bottom py-28 text-center sm:py-40">
+    <section data-final className="vx-aurora vx-wash-bottom overflow-hidden pb-28 pt-16 text-center sm:pb-40 sm:pt-24">
+      <svg width="0" height="0" className="absolute" aria-hidden="true">
+        <filter id="vx-threshold">
+          <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 255 -140" />
+        </filter>
+      </svg>
       <div className="mx-auto max-w-[900px] px-6">
-        <div className="flex justify-center -space-x-5" aria-hidden="true">
-          {(
-            [
-              ["student-pointing", "#d7f5e8"],
-              ["librarian", "#ffe3cc"],
-              ["student-phone", "#dbe7ff"],
-            ] as const
-          ).map(([name, tint], i) => (
-            <div
-              key={name}
-              data-final-peep
-              className="flex h-24 w-24 items-end justify-center overflow-hidden rounded-full ring-4 ring-white sm:h-28 sm:w-28"
-              style={{ background: tint, zIndex: i === 1 ? 2 : 1 }}
-            >
-              <Person name={name} className="h-[88%] w-auto translate-y-[4%]" />
-            </div>
-          ))}
-        </div>
-        <h2 data-final-title className="vx-headline mx-auto mt-6 max-w-[14ch]">Mulai dari satu buku.</h2>
+        <BookStack books={books} />
+        <h2 data-final-title className="vx-headline mx-auto mt-4 max-w-[16ch]" aria-label={`Mulai dari satu ${MORPH_WORDS[0]}`}>
+          <span aria-hidden="true">Mulai dari satu </span>
+          <MorphWord />
+        </h2>
         <Reveal>
           <p className="vx-lead mx-auto mt-5 max-w-[36ch]">
-            Jelajahi koleksi sekarang, atau masuk untuk mengelola perpustakaan Anda.
+            Jelajahi koleksi sekarang, atau masuk untuk mengelola perpustakaan sekolahmu.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link href="/catalog" className="vx-btn vx-btn-primary" data-testid="link-cta-catalog">
@@ -739,24 +941,145 @@ function landingChoreography(root: HTMLElement) {
     );
   }
 
-  // Closing: headline grows into place, the three people rise one after
-  // another at the pace of the scroll.
+  // Closing: the book pile assembles in 3D, bottom book first, each one
+  // tumbling in from somewhere different and settling with a small bounce.
   const final = q("[data-final]")[0];
-  gsap.fromTo(
+  const books = q("[data-book]");
+  const stack = q("[data-stack]")[0];
+  const rand = gsap.utils.random;
+  books.forEach((book) => {
+    gsap.set(book, { x: Number(book.dataset.dx), rotationY: Number(book.dataset.ry), y: 0, z: 0 });
+  });
+  const build = gsap.timeline({
+    defaults: { ease: "power3.out", duration: 1 },
+    scrollTrigger: { trigger: final, start: "top 85%", end: "center 55%", scrub: 0.9 },
+  });
+  books.forEach((book, i) => {
+    const side = i % 2 ? 1 : -1;
+    build.from(
+      book,
+      {
+        x: side * rand(260, 520),
+        y: -rand(320, 560),
+        z: rand(-300, 260),
+        rotationX: rand(-80, 80),
+        rotationY: rand(-160, 160),
+        rotationZ: side * rand(20, 70),
+        autoAlpha: 0,
+        immediateRender: true,
+      },
+      i * 0.32,
+    );
+  });
+  build.fromTo(stack, { rotationY: -58 }, { rotationY: -32, ease: "none", duration: build.duration() }, 0);
+  build.fromTo(
     q("[data-final-title]"),
-    { scale: 0.72, autoAlpha: 0.1 },
-    { scale: 1, autoAlpha: 1, ease: "none", scrollTrigger: { trigger: final, start: "top 85%", end: "center 55%", scrub: 0.8 } },
+    { y: 40, autoAlpha: 0 },
+    { y: 0, autoAlpha: 1, ease: "power2.out", duration: 0.9 },
+    "-=0.6",
   );
-  gsap.fromTo(
-    q("[data-final-peep]"),
-    { y: 90, autoAlpha: 0 },
-    { y: 0, autoAlpha: 1, stagger: 0.25, ease: "power2.out", scrollTrigger: { trigger: final, start: "top 80%", end: "center 60%", scrub: 0.8 } },
+
+  // Responsive line splits: section headlines rise line by line out of a
+  // mask as they scroll in. autoSplit re-splits when the width changes so
+  // the lines always match what is on screen.
+  const lineSplits = q("[data-lines]").map((el) =>
+    SplitText.create(el, {
+      type: "lines",
+      mask: "lines",
+      linesClass: "vx-line",
+      autoSplit: true,
+      onSplit: (self) =>
+        gsap.from(self.lines, {
+          yPercent: 118,
+          rotate: 2.5,
+          transformOrigin: "0% 100%",
+          stagger: 0.14,
+          ease: "power3.out",
+          scrollTrigger: { trigger: el, start: "top 92%", end: "top 58%", scrub: 0.7 },
+        }),
+    }),
   );
+
+  const stopRunning = runningText(q);
+  const stopLoop = loopPanels(root);
 
   return () => {
     split.revert();
+    lineSplits.forEach((s) => s.revert());
+    stopRunning();
+    stopLoop();
     journey.classList.remove("is-pinned");
   };
+}
+
+/** Running text: steady drift, boosted and steered by the scroll. */
+function runningText(q: (selector: string) => HTMLElement[]) {
+  const section = q("[data-running]")[0];
+  const tracks = q("[data-marquee-track]");
+  if (!section || tracks.length === 0) return () => {};
+  const wrap = gsap.utils.wrap(-50, 0);
+  const setters = tracks.map((t) => gsap.quickSetter(t, "xPercent"));
+  const skew = gsap.quickTo(q("[data-marquee-skew]"), "skewX", { duration: 0.5, ease: "power3.out" });
+  const state = { dir: 1, boost: 0 };
+  let pos = 0;
+
+  const tick = (_time: number, deltaMs: number) => {
+    pos += (1 + state.boost) * state.dir * 0.0016 * deltaMs;
+    setters.forEach((set, i) => set(i % 2 ? wrap(pos - 50) : wrap(-pos)));
+  };
+  gsap.ticker.add(tick);
+
+  const trigger = ScrollTrigger.create({
+    trigger: section,
+    start: "top bottom",
+    end: "bottom top",
+    onUpdate: (self) => {
+      const v = self.getVelocity();
+      state.dir = self.direction;
+      gsap.timeline({ overwrite: true })
+        .to(state, { boost: Math.min(Math.abs(v) / 260, 7), duration: 0.15 })
+        .to(state, { boost: 0, duration: 1.4, ease: "power2.out" });
+      skew(gsap.utils.clamp(-10, 10, v / -180));
+    },
+    onLeave: () => skew(0),
+    onLeaveBack: () => skew(0),
+  });
+
+  return () => {
+    gsap.ticker.remove(tick);
+    trigger.kill();
+  };
+}
+
+/** Phones only: the six feature tiles become an endless draggable loop. */
+function loopPanels(root: HTMLElement) {
+  const mm = gsap.matchMedia();
+  mm.add("(max-width: 767px)", () => {
+    const strip = root.querySelector<HTMLElement>("[data-loop]");
+    const panels = gsap.utils.toArray<HTMLElement>("[data-panel]", root);
+    const dots = gsap.utils.toArray<HTMLButtonElement>("[data-loop-dot]", root);
+    if (!strip || panels.length === 0) return;
+    strip.scrollLeft = 0;
+    strip.classList.add("is-looping");
+    const loop = horizontalLoop(panels, {
+      center: true,
+      draggable: true,
+      paused: true,
+      paddingRight: 14,
+      onChange: (_el, index) => dots.forEach((d, i) => (d.dataset.active = String(i === index))),
+    });
+    const onDot = dots.map((dot, i) => {
+      const handler = () => loop.toIndex(i, { duration: 0.8, ease: "power3.inOut" });
+      dot.addEventListener("click", handler);
+      return () => dot.removeEventListener("click", handler);
+    });
+    return () => {
+      onDot.forEach((off) => off());
+      loop.cleanup();
+      strip.classList.remove("is-looping");
+    };
+  });
+  return () => mm.revert();
 }
 
 // ─── Page ────────────────────────────────────────────────────────────────────
@@ -790,13 +1113,14 @@ export default function LandingPage() {
 
   return (
     <div ref={rootRef} className="vx min-h-screen overflow-x-clip">
-      <GlobalNav />
+      <GlobalNav dock />
       <SmoothScroll>
         <main>
           <Hero />
           <Statement />
           <Numbers />
           <Journey />
+          <RunningText />
           <Highlights />
           {!isNativeApp && <AndroidSection />}
           <FinalCTA />

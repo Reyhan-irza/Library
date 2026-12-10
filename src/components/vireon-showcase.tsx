@@ -3,6 +3,7 @@ import { ScrollSmoother } from "@/lib/gsap";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import VIREON_LOGO from "@/assets/logo";
 import { LandingMobileMenu, MobileMenuMark } from "@/components/landing-mobile-menu";
+import { LandingDock } from "@/components/landing-dock";
 import { isNativeApp } from "@/lib/native";
 import "@/pages/landing.css";
 import { Check, Clock3, Github, Globe, Instagram, Mail, MessageCircle, Search } from "lucide-react";
@@ -293,8 +294,9 @@ const NAV_LINKS = [
   { label: "Tentang", id: "about" },
 ] as const;
 
-export function GlobalNav() {
+export function GlobalNav({ dock = false }: { dock?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
@@ -302,9 +304,21 @@ export function GlobalNav() {
 
   useEffect(() => {
     let frame = 0;
+    let lastY = window.scrollY;
+    let travel = 0;
     const update = () => {
       frame = 0;
-      setScrolled(window.scrollY > 8);
+      const y = window.scrollY;
+      setScrolled(y > 8);
+      // Direction-aware: slide away while reading down, come back the moment
+      // the visitor scrolls up. A little travel is needed either way so a
+      // trackpad wobble doesn't make the bar flicker.
+      const delta = y - lastY;
+      lastY = y;
+      travel = Math.sign(delta) === Math.sign(travel) ? travel + delta : delta;
+      if (y < 120) setHidden(false);
+      else if (travel > 36) setHidden(true);
+      else if (travel < -18) setHidden(false);
       // Match the bar to the chapter underneath it, like a product page.
       const below = document.elementFromPoint(window.innerWidth / 2, NAV_HEIGHT + 2);
       setOverDark(Boolean(below?.closest(".vx-dark")));
@@ -346,6 +360,8 @@ export function GlobalNav() {
       <header
         className="vx-nav fixed inset-x-0 top-0 z-50"
         data-scrolled={scrolled}
+        data-hidden={hidden && !menuOpen}
+        onFocusCapture={() => setHidden(false)}
         data-menu={menuOpen}
         data-theme={overDark && !menuOpen ? "dark" : "light"}
       >
@@ -393,6 +409,7 @@ export function GlobalNav() {
       </header>
 
       <LandingMobileMenu open={menuOpen} onClose={closeMenu} onNavigate={navigate} toggleRef={toggleRef} />
+      {dock && <LandingDock menuOpen={menuOpen} />}
     </>
   );
 }
