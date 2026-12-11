@@ -870,3 +870,42 @@ body:has(.vx)::before {
 .vx-loop:not(.is-looping) + .vx-loop-dots {
   display: none;
 }
+
+/* ─── Numbers ledger ────────────────────────────────────────────────────── */
+/* Reads like an index card: label, dotted leader, figure. Works the same
+   whether the library holds four books or four thousand. */
+
+.vx-ledger {
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.vx-ledger-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.875rem;
+  padding: 1.35rem 0 1.15rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.vx-ledger-row dt {
+  flex-shrink: 0;
+  font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
+  font-weight: 500;
+  color: #f5f5f7;
+}
+
+.vx-ledger-leader {
+  flex: 1;
+  min-width: 1.5rem;
+  border-bottom: 1.5px dotted rgb(255 255 255 / 0.22);
+  transform: translateY(-0.3em);
+}
+
+.vx-ledger-row dd {
+  font-size: clamp(2rem, 4.2vw, 3rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: #3ddc97;
+}

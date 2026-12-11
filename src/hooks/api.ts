@@ -1287,7 +1287,10 @@ export function useLandingStats() {
       if (error) throw error;
       return parseLandingStats(data);
     },
-    retry: false,
+    // A single dropped request on a phone connection shouldn't surface as an
+    // error on the public page; try again quietly first.
+    retry: 2,
+    retryDelay: (n) => 1500 * (n + 1),
     // The dashboard can change these values moments before the visitor returns
     // to the landing page. Always re-check on mount/focus instead of serving a
     // five-minute snapshot from the shared React Query cache.

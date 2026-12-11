@@ -231,60 +231,86 @@ function CountUp({ value, loading }: { value: number | undefined; loading: boole
   return <span ref={ref}>{value !== undefined ? fmt(value) : loading ? "…" : "—"}</span>;
 }
 
-function Numbers() {
-  const { data: stats, isLoading, isError, refetch, isFetching } = useLandingStats();
+const timeFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" });
 
-  const items = [
-    { value: stats?.totalBooks, label: "judul dalam koleksi" },
-    { value: stats?.availableBooks, label: "judul siap dipinjam sekarang" },
-    { value: stats?.totalMembers, label: "pembaca terdaftar" },
-    { value: stats?.totalBorrowings, label: "peminjaman tercatat" },
+function Numbers() {
+  const { data: stats, isLoading, isError, refetch, isFetching, dataUpdatedAt } = useLandingStats();
+
+  const rows = [
+    { value: stats?.totalBooks, label: "Judul dalam koleksi" },
+    { value: stats?.availableBooks, label: "Ada di rak, siap dipinjam" },
+    { value: stats?.totalMembers, label: "Pembaca terdaftar" },
+    { value: stats?.totalBorrowings, label: "Peminjaman tercatat" },
   ];
+  const share = stats && stats.totalBooks > 0 ? Math.min(1, stats.availableBooks / stats.totalBooks) : 0;
 
   return (
-    <section className="vx-dark border-t border-white/10 pb-28 pt-20 sm:pb-36" aria-label="Statistik perpustakaan">
-      <div className="mx-auto max-w-[980px] px-6">
-        <h2 data-lines className="vx-title max-w-[18ch]">Hari ini di perpustakaan.</h2>
-        <Reveal>
-          <p className="vx-body mt-3 max-w-[46ch]">
-            Diambil langsung dari database perpustakaan dan diperbarui setiap 30 detik.
-          </p>
-        </Reveal>
+    <section className="vx-dark border-t border-white/10 pb-28 pt-20 sm:pb-32" aria-label="Statistik perpustakaan">
+      <div className="mx-auto grid max-w-[1024px] grid-cols-1 gap-12 px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-20">
+        <div>
+          <h2 data-lines className="vx-title max-w-[14ch]">Hari ini di perpustakaan.</h2>
+          <Reveal>
+            <p className="vx-body mt-4 max-w-[36ch]">
+              Angka ini dibaca langsung dari sistem yang dipakai pustakawan setiap hari, jadi selalu sama dengan isi rak.
+            </p>
 
-        <div className="mt-14 grid grid-cols-1 gap-x-12 gap-y-12 sm:grid-cols-2">
-          {items.map(({ value, label }, i) => (
-            <Reveal key={label} className="border-t border-white/15 pt-6">
-              <p
-                className="vx-gradient-text text-[clamp(3.5rem,9vw,6rem)] font-bold leading-none tracking-[-0.05em] tabular-nums"
-                data-testid={`text-landing-stat-value-${i}`}
-              >
+            {stats && (
+              <div className="mt-10 max-w-[340px]">
+                <div className="flex items-baseline justify-between text-[0.875rem]">
+                  <span className="text-[#a1a1a6]">Ketersediaan</span>
+                  <span className="font-medium tabular-nums text-[#f5f5f7]">
+                    {fmt(stats.availableBooks)} dari {fmt(stats.totalBooks)} judul
+                  </span>
+                </div>
+                <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <span
+                    data-meter
+                    className="block h-full origin-left rounded-full bg-[#3ddc97]"
+                    style={{ transform: `scaleX(${share})` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <p className="mt-6 flex items-center gap-2.5 text-[0.8125rem] text-[#86868b]" role="status" aria-live="polite">
+              {stats ? (
+                <>
+                  <span className="relative flex h-2 w-2" aria-hidden="true">
+                    {!isError && <span className="absolute inset-0 animate-ping rounded-full bg-[#3ddc97] opacity-60" />}
+                    <span className={`relative h-2 w-2 rounded-full ${isError ? "bg-white/30" : "bg-[#3ddc97]"}`} />
+                  </span>
+                  Diperbarui pukul {timeFmt.format(dataUpdatedAt)}
+                </>
+              ) : isLoading ? (
+                "Mengambil data…"
+              ) : (
+                <>
+                  Data belum bisa dimuat.
+                  <button
+                    type="button"
+                    onClick={() => void refetch()}
+                    disabled={isFetching}
+                    className="font-medium text-[#3ddc97] hover:underline disabled:opacity-50"
+                  >
+                    {isFetching ? "Memuat…" : "Coba lagi"}
+                  </button>
+                </>
+              )}
+            </p>
+          </Reveal>
+        </div>
+
+        <dl className="vx-ledger self-end">
+          {rows.map(({ value, label }, i) => (
+            <div key={label} data-ledger-row className="vx-ledger-row">
+              <dt>{label}</dt>
+              <span className="vx-ledger-leader" aria-hidden="true" />
+              <dd data-testid={`text-landing-stat-value-${i}`}>
                 <CountUp value={value} loading={isLoading} />
-              </p>
-              <p className="mt-3 text-[1.1875rem] font-medium text-[#f5f5f7]">{label}</p>
-            </Reveal>
+              </dd>
+            </div>
           ))}
-        </div>
-
-        <div className="mt-12 flex flex-wrap items-center gap-4 text-[0.875rem] text-[#a1a1a6]" role="status" aria-live="polite">
-          <span className={`h-2 w-2 rounded-full ${isError ? "bg-amber-400" : stats ? "bg-[#3ddc97]" : "bg-white/30"}`} aria-hidden="true" />
-          {isLoading
-            ? "Mengambil data perpustakaan…"
-            : isError
-              ? stats
-                ? "Menampilkan data terakhir. Pembaruan belum berhasil."
-                : "Data perpustakaan belum dapat dimuat."
-              : "Tersambung ke data langsung"}
-          {isError && (
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-              className="vx-link text-[0.875rem] disabled:opacity-50"
-            >
-              {isFetching ? "Memuat…" : "Coba lagi"}
-            </button>
-          )}
-        </div>
+        </dl>
       </div>
     </section>
   );
@@ -879,6 +905,21 @@ function landingChoreography(root: HTMLElement) {
       scrollTrigger: { trigger: q("[data-statement]")[0], start: "top top", end: "+=150%", pin: true, scrub: 0.6 },
     })
     .fromTo(split.words, { opacity: 0.12, y: 14 }, { opacity: 1, y: 0, stagger: 0.1, ease: "power1.out" });
+
+  // Numbers: ledger rows slide in one by one, the meter fills to its value.
+  const ledgerRows = q("[data-ledger-row]");
+  if (ledgerRows.length) {
+    gsap.from(ledgerRows, {
+      autoAlpha: 0,
+      x: 40,
+      stagger: 0.12,
+      ease: "power3.out",
+      scrollTrigger: { trigger: ledgerRows[0], start: "top 90%", end: "top 45%", scrub: 0.8 },
+    });
+  }
+  q("[data-meter]").forEach((meter) => {
+    gsap.from(meter, { scaleX: 0, ease: "power2.out", scrollTrigger: { trigger: meter, start: "top 92%", end: "top 60%", scrub: 0.8 } });
+  });
 
   // Journey: pinned walkthrough driven continuously by the scroll (no
   // snapping). Copy wipes up through a mask; inside the phone the screens
