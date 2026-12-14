@@ -261,8 +261,7 @@ export default function MembersPage() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="vireon-page-kicker">Data / pembaca</p>
-          <h1 className="vireon-page-title mt-1">Anggota</h1>
+          <h1 className="vireon-page-title">Anggota</h1>
           <p className="text-sm text-muted-foreground mt-0.5">{members.length} anggota terdaftar</p>
         </div>
         <motion.button whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={() => setShowAdd(true)}

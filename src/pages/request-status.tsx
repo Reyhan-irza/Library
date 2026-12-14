@@ -69,7 +69,6 @@ export default function RequestStatusPage() {
       )}
       <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         <div className="mx-auto max-w-xl">
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-700">Request status / 02</p>
           <h1 className="font-editorial text-4xl font-medium tracking-[-0.04em] text-slate-950">Cek Status Peminjaman</h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-500">
             Masukkan kode request dan NIS/NISN yang digunakan saat mengajukan peminjaman.

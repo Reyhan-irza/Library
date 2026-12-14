@@ -471,8 +471,7 @@ export default function BooksPage() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="vireon-page-kicker">Data / koleksi</p>
-          <h1 className="vireon-page-title mt-1">Koleksi Buku</h1>
+          <h1 className="vireon-page-title">Koleksi Buku</h1>
           <div className="mt-0.5 flex flex-wrap items-center gap-2">
             <p className="text-sm text-muted-foreground">{books.length} buku terdaftar</p>
             {lowStockCount > 0 && (

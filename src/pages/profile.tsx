@@ -57,15 +57,10 @@ export default function ProfilePage() {
     <div className="app-page page-enter w-full">
       <div className="mb-7 flex flex-col gap-2 border-b border-border/70 pb-6 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="vireon-page-kicker mb-2">Ruang kerja · Akun</p>
           <h1 className="vireon-page-title">Profil akun</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
             Informasi akun dan pengaturan kata sandi Anda.
           </p>
-        </div>
-        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground">
-          <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
-          Detail akun
         </div>
       </div>
 
@@ -124,8 +119,7 @@ export default function ProfilePage() {
               <div className="absolute inset-y-0 right-0 w-1/3 opacity-40" aria-hidden="true">
                 <div className="h-full w-full bg-[radial-gradient(ellipse_at_top_right,hsl(var(--primary)/.13),transparent_70%)]" />
               </div>
-              <p className="vireon-page-kicker relative">Ringkasan akun</p>
-              <div className="relative mt-6 flex items-center gap-4">
+              <div className="relative flex items-center gap-4">
                 <div className="flex h-[4.25rem] w-[4.25rem] shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-2xl font-semibold text-primary">
                   <span aria-hidden="true">{initials}</span>
                 </div>
