@@ -37,14 +37,14 @@ function MemberForm({ initial, onSubmit, loading }: { initial?: Partial<MemberIn
     <form onSubmit={e => { e.preventDefault(); onSubmit({ ...form, photoFile }); }} className="space-y-3">
       {fields.map(f => (
         <div key={f.key}>
-          <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">{f.label}{f.required ? " *" : ""}</label>
+          <label className="text-xs font-semibold text-foreground/75">{f.label}{f.required ? " *" : ""}</label>
           <input type={f.type ?? "text"} value={(form as any)[f.key] ?? ""} required={f.required}
             onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
             className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
         </div>
       ))}
       <label className="block">
-        <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
+        <span className="text-xs font-semibold text-foreground/75">
           Foto siswa {!isEditing && " *"}
         </span>
         <input

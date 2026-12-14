@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Heart, BookOpen, Loader2, Search } from "lucide-react";
+import { Heart, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useGetFavorites, useGetFavoriteIds, useRemoveFavorite, useAddFavorite } from "@/hooks/api";
 import type { Book } from "@/types";
 import BookDetailSheet from "@/components/book-detail-sheet";
 import { cn } from "@/lib/utils";
+import { BookCover } from "@/components/book-cover";
 import { SkeletonBookCard } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -53,12 +54,7 @@ export default function FavoritesPage() {
               className="glass rounded-2xl overflow-hidden shadow-card hover:shadow-md transition-all duration-300 group cursor-pointer"
               onClick={() => setDetailBook(book)}>
               <div className="aspect-[3/4] overflow-hidden bg-muted relative">
-                {book.coverUrl
-                  ? <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                  : <div className="w-full h-full bg-gradient-to-br from-rose-500/20 to-rose-500/5 flex items-center justify-center">
-                      <BookOpen size={24} className="text-rose-500/30" />
-                    </div>
-                }
+                <BookCover title={book.title} author={book.author} coverUrl={book.coverUrl} className="h-full w-full pb-10 pt-11 [&>span:first-child]:hidden [&_img]:transition-transform [&_img]:duration-300 group-hover:[&_img]:scale-105" />
                 <button
                   onClick={e => { e.stopPropagation(); handleToggle(book); }}
                   className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-card/90 backdrop-blur-sm flex items-center justify-center shadow-sm hover:bg-rose-500 hover:text-white transition-all opacity-0 group-hover:opacity-100 text-rose-500">

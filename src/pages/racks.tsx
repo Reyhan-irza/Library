@@ -15,7 +15,7 @@ function RackForm({ initial, onSubmit, loading }: { initial?: Partial<RackInput>
     <form onSubmit={e => { e.preventDefault(); onSubmit({ ...form, location: form.location || undefined, description: form.description || undefined }); }} className="space-y-3">
       {(["name", "location", "description"] as const).map(k => (
         <div key={k}>
-          <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
+          <label className="text-xs font-semibold text-foreground/75">
             {k === "name" ? "Nama Rak *" : k === "location" ? "Lokasi" : "Deskripsi"}
           </label>
           <input value={(form as any)[k] ?? ""} required={k === "name"} onChange={e => setForm(f => ({ ...f, [k]: e.target.value }))}

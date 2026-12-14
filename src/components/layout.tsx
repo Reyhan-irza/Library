@@ -13,6 +13,7 @@ import {
   AlertTriangle, Clock3, RefreshCw, ArrowRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { GlassAmbient } from "@/components/glass-surface";
 import { useTheme } from "@/components/theme-provider";
 import { useGetNotifications, useGlobalSearch, useLogout } from "@/hooks/api";
 import { startStaffPush } from "@/lib/push";
@@ -825,10 +826,46 @@ function MobileMenuSheet({ open, onClose }: { open: boolean; onClose: () => void
   );
 }
 
+const WORKSPACE_ORBS = [
+  { color: "hsl(161 55% 62%)", className: "left-[14%] top-[-12%] h-[440px] w-[440px]" },
+  { color: "hsl(42 90% 72%)", className: "right-[-6%] top-[22%] h-[380px] w-[380px]" },
+  { color: "hsl(205 85% 74%)", className: "bottom-[-14%] left-[38%] h-[420px] w-[420px]" },
+];
+
+/** Moves the light on the glass card under the mouse. One listener for the whole workspace. */
+function useGlassSpotlight() {
+  useEffect(() => {
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let frame = 0;
+    let last: PointerEvent | null = null;
+    const apply = () => {
+      frame = 0;
+      const event = last;
+      if (!event) return;
+      const card = (event.target as Element | null)?.closest?.<HTMLElement>(".vireon-workspace .glass, .vireon-workspace .shadow-card");
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${(((event.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+      card.style.setProperty("--my", `${(((event.clientY - rect.top) / rect.height) * 100).toFixed(1)}%`);
+    };
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      last = event;
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      document.removeEventListener("pointermove", onMove);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+}
+
 export default function Layout({ children }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [location] = useLocation();
   const reduced = useReducedMotion();
+  useGlassSpotlight();
   const isMobile = useIsMobile();
   useSwipeBetweenTabs(mobilePrimaryRoutes, isMobile && !mobileMenuOpen);
 
@@ -838,7 +875,8 @@ export default function Layout({ children }: LayoutProps) {
   useEffect(() => { void startStaffPush(navigate).catch(() => undefined); }, [navigate]);
 
   return (
-    <div className="vireon-workspace min-h-screen bg-background flex">
+    <div className="vireon-workspace relative isolate min-h-screen bg-background flex">
+      <GlassAmbient orbs={WORKSPACE_ORBS} fixed />
       {/* Desktop sidebar: floating glass panel */}
       <aside className="liquid-glass hidden md:flex flex-col w-60 fixed left-3 top-3 bottom-3 z-30 overflow-hidden rounded-[26px]">
         <Sidebar />

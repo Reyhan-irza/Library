@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { motion } from "framer-motion";
-import { Plus, Search, BookOpen, Edit, Trash2, Loader2, ImagePlus, X, UploadCloud, AlertTriangle, ScanBarcode } from "lucide-react";
+import { Plus, Search, Edit, Trash2, Loader2, ImagePlus, X, UploadCloud, AlertTriangle, ScanBarcode } from "lucide-react";
 import { toast } from "sonner";
 import {
   useListBooks, useCreateBook, useUpdateBook, useDeleteBook, useAddBookCopy,
@@ -14,6 +14,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { SkeletonBookCard } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/utils";
+import { BookCover } from "@/components/book-cover";
 import { uploadBookCover, validateBookCover } from "@/lib/book-cover";
 import { isIssn, lookupIsbnDetailed, lookupIssn, parsePublicationId, samePublicationId, type PublicationId, type ScanResult } from "@/lib/isbn";
 import { IsbnScanner } from "@/components/isbn-scanner";
@@ -186,7 +187,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <div>
-        <label htmlFor="book-isbn" className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">ISBN / ISSN *</label>
+        <label htmlFor="book-isbn" className="text-xs font-semibold text-foreground/75">ISBN / ISSN *</label>
         <div className="mt-1 flex gap-2">
           <input id="book-isbn" value={form.isbn ?? ""} onChange={field("isbn")} required
             placeholder="978… untuk buku, 1234-567X untuk majalah"
@@ -202,7 +203,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
       </div>
       {serial && (
         <div>
-          <label htmlFor="book-edition" className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Nomor Edisi *</label>
+          <label htmlFor="book-edition" className="text-xs font-semibold text-foreground/75">Nomor Edisi *</label>
           <input id="book-edition" value={form.edition ?? ""} onChange={field("edition")} required maxLength={60}
             placeholder="mis. No. 12 / Desember 2026"
             className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
@@ -212,7 +213,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
       <IsbnScanner open={scanOpen} onClose={() => setScanOpen(false)} onDetected={(id) => void applyId(id)} />
       {(["title", "author"] as const).map(k => (
         <div key={k}>
-          <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
+          <label className="text-xs font-semibold text-foreground/75">
             {k === "title" ? "Judul *" : "Pengarang *"}
           </label>
           <input value={(form as any)[k] ?? ""} onChange={field(k)} required
@@ -220,13 +221,13 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
         </div>
       ))}
       <div>
-        <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Penerbit</label>
+        <label className="text-xs font-semibold text-foreground/75">Penerbit</label>
         <input value={form.publisher ?? ""} onChange={field("publisher")}
           className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
       </div>
       <div>
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          <label htmlFor={fileInputId} className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
+          <label htmlFor={fileInputId} className="text-xs font-semibold text-foreground/75">
             Foto Sampul
           </label>
           <span className="text-right text-[10px] text-muted-foreground">JPG, PNG, WEBP, AVIF · maks. 5 MB</span>
@@ -293,7 +294,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {(["year", "stock", "pages"] as const).map(k => (
           <div key={k}>
-            <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
+            <label className="text-xs font-semibold text-foreground/75">
               {k === "year" ? "Tahun" : k === "stock" ? "Stok" : "Halaman"}
             </label>
             <input type="number" value={(form as any)[k] ?? ""} onChange={field(k)}
@@ -303,7 +304,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
-          <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Kategori</label>
+          <label className="text-xs font-semibold text-foreground/75">Kategori</label>
           <select value={form.categoryId ?? ""} onChange={field("categoryId")}
             className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors">
             <option value="">Pilih</option>
@@ -311,7 +312,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
           </select>
         </div>
         <div>
-          <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Rak</label>
+          <label className="text-xs font-semibold text-foreground/75">Rak</label>
           <select value={form.rackId ?? ""} onChange={field("rackId")}
             className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors">
             <option value="">Pilih</option>
@@ -320,7 +321,7 @@ function BookForm({ initial, onSubmit, loading, categories, racks, lookupOnOpen,
         </div>
       </div>
       <div>
-        <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Deskripsi</label>
+        <label className="text-xs font-semibold text-foreground/75">Deskripsi</label>
         <textarea value={form.description ?? ""} onChange={field("description")} rows={3}
           className="mt-1 w-full px-3 py-2 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors resize-none" />
       </div>
@@ -531,12 +532,7 @@ export default function BooksPage() {
               className="glass rounded-2xl overflow-hidden shadow-card card-lift transition-all duration-300 group cursor-pointer"
               onClick={() => setDetailBook(book)}>
               <div className="aspect-[3/4] overflow-hidden bg-muted relative">
-                {book.coverUrl
-                  ? <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                  : <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
-                      <BookOpen size={24} className="text-primary/30" />
-                    </div>
-                }
+                <BookCover title={book.title} author={book.author} coverUrl={book.coverUrl} className="h-full w-full pb-10 pt-11 [&>span:first-child]:hidden [&_img]:transition-transform [&_img]:duration-300 group-hover:[&_img]:scale-105" />
                 <div className={cn(
                   "absolute top-2 left-2 text-[9px] font-bold px-1.5 py-0.5 rounded-md",
                   book.status === "available" ? "bg-emerald-500/90 text-white" : "bg-rose-500/90 text-white"

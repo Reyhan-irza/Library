@@ -18,18 +18,13 @@ import {
 } from "@/hooks/api";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { GlassAmbient, GlassSurface } from "@/components/glass-surface";
+import { GlassSurface } from "@/components/glass-surface";
 import { BookCover } from "@/components/book-cover";
 
 const spring = { type: "spring" as const, stiffness: 260, damping: 26 };
 const container = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition: spring } };
 
-const ORBS = [
-  { color: "hsl(161 55% 62%)", className: "left-[14%] top-[-12%] h-[440px] w-[440px]" },
-  { color: "hsl(42 90% 72%)", className: "right-[-6%] top-[22%] h-[380px] w-[380px]" },
-  { color: "hsl(205 85% 74%)", className: "bottom-[-14%] left-[38%] h-[420px] w-[420px]" },
-];
 
 /* ── Count-up ───────────────────────────────────────────────────────────── */
 function useCountUp(target: number) {
@@ -385,8 +380,7 @@ export default function DashboardPage() {
   const availablePct = totalBooks ? Math.round((available / totalBooks) * 100) : 0;
 
   return (
-    <div className="app-page relative isolate space-y-6">
-      <GlassAmbient orbs={ORBS} fixed />
+    <div className="app-page space-y-6">
 
       <motion.div
         initial={{ opacity: 0, y: -10 }}
@@ -395,8 +389,8 @@ export default function DashboardPage() {
       >
         <div>
           <h1 className="vireon-page-title">Dashboard</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Ringkasan yang membantu tim perpustakaan melihat apa yang perlu ditindaklanjuti.
+          <p className="mt-1 text-sm text-muted-foreground first-letter:uppercase">
+            {new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
           </p>
         </div>
         <QuickActions pending={pending} />

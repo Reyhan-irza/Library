@@ -118,14 +118,14 @@ export default function StaffPage() {
             { key: "password" as const, label: "Password *", type: "password", required: true },
           ].map(f => (
             <div key={f.key}>
-              <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">{f.label}</label>
+              <label className="text-xs font-semibold text-foreground/75">{f.label}</label>
               <input type={f.type} value={(addForm as any)[f.key]} required={f.required}
                 onChange={e => setAddForm(prev => ({ ...prev, [f.key]: e.target.value }))}
                 className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
             </div>
           ))}
           <div>
-            <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Role</label>
+            <label className="text-xs font-semibold text-foreground/75">Role</label>
             <select value={addForm.role} onChange={e => setAddForm(f => ({ ...f, role: e.target.value as any }))}
               className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors">
               <option value="librarian">Pustakawan</option>
@@ -143,12 +143,12 @@ export default function StaffPage() {
         {editStaff && (
           <form onSubmit={handleUpdate} className="space-y-3">
             <div>
-              <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Nama Lengkap</label>
+              <label className="text-xs font-semibold text-foreground/75">Nama Lengkap</label>
               <input value={editForm.name ?? ""} onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
                 className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Role</label>
+              <label className="text-xs font-semibold text-foreground/75">Role</label>
               <select value={editForm.role ?? editStaff.role} onChange={e => setEditForm(f => ({ ...f, role: e.target.value as any }))}
                 className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors">
                 <option value="librarian">Pustakawan</option>

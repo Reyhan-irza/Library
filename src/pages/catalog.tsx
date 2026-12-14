@@ -445,7 +445,7 @@ function PublicRequestForm({
         </div>
       </div>
       <fieldset>
-        <legend className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Jenis peminjaman</legend>
+        <legend className="text-sm font-semibold text-foreground">Jenis peminjaman</legend>
         <p className="mt-1 text-xs text-foreground/60">Pilih penggunaan buku untuk request ini.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {typeOptions.map((option) => (

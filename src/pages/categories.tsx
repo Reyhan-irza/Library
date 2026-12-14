@@ -16,12 +16,12 @@ function CategoryForm({ initial, onSubmit, loading }: { initial?: Partial<Catego
   return (
     <form onSubmit={e => { e.preventDefault(); onSubmit({ name, description: description || undefined }); }} className="space-y-3">
       <div>
-        <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Nama Kategori *</label>
+        <label className="text-xs font-semibold text-foreground/75">Nama Kategori *</label>
         <input value={name} onChange={e => setName(e.target.value)} required
           className="mt-1 w-full h-10 px-3 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors" />
       </div>
       <div>
-        <label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">Deskripsi</label>
+        <label className="text-xs font-semibold text-foreground/75">Deskripsi</label>
         <textarea value={description} onChange={e => setDescription(e.target.value)} rows={3}
           className="mt-1 w-full px-3 py-2 rounded-xl border border-border bg-background/60 text-sm focus:outline-none focus:border-primary transition-colors resize-none" />
       </div>
