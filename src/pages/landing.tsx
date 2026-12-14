@@ -231,10 +231,8 @@ function CountUp({ value, loading }: { value: number | undefined; loading: boole
   return <span ref={ref}>{value !== undefined ? fmt(value) : loading ? "…" : "—"}</span>;
 }
 
-const timeFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" });
-
 function Numbers() {
-  const { data: stats, isLoading, isError, refetch, isFetching, dataUpdatedAt } = useLandingStats();
+  const { data: stats, isLoading, refetch, isFetching } = useLandingStats();
 
   const rows = [
     { value: stats?.totalBooks, label: "Judul dalam koleksi" },
@@ -272,31 +270,25 @@ function Numbers() {
               </div>
             )}
 
-            <p className="mt-6 flex items-center gap-2.5 text-[0.8125rem] text-[#86868b]" role="status" aria-live="polite">
-              {stats ? (
-                <>
-                  <span className="relative flex h-2 w-2" aria-hidden="true">
-                    {!isError && <span className="absolute inset-0 animate-ping rounded-full bg-[#3ddc97] opacity-60" />}
-                    <span className={`relative h-2 w-2 rounded-full ${isError ? "bg-white/30" : "bg-[#3ddc97]"}`} />
-                  </span>
-                  Diperbarui pukul {timeFmt.format(dataUpdatedAt)}
-                </>
-              ) : isLoading ? (
-                "Mengambil data…"
-              ) : (
-                <>
-                  Data belum bisa dimuat.
-                  <button
-                    type="button"
-                    onClick={() => void refetch()}
-                    disabled={isFetching}
-                    className="font-medium text-[#3ddc97] hover:underline disabled:opacity-50"
-                  >
-                    {isFetching ? "Memuat…" : "Coba lagi"}
-                  </button>
-                </>
-              )}
-            </p>
+            {!stats && (
+              <p className="mt-6 flex items-center gap-2.5 text-[0.875rem] text-[#86868b]" role="status" aria-live="polite">
+                {isLoading ? (
+                  "Mengambil data…"
+                ) : (
+                  <>
+                    Data belum bisa dimuat.
+                    <button
+                      type="button"
+                      onClick={() => void refetch()}
+                      disabled={isFetching}
+                      className="font-medium text-[#3ddc97] hover:underline disabled:opacity-50"
+                    >
+                      {isFetching ? "Memuat…" : "Coba lagi"}
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
           </Reveal>
         </div>
 
