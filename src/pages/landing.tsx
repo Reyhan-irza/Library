@@ -884,7 +884,6 @@ function landingChoreography(root: HTMLElement) {
   gsap.to(device, {
     scale: 1.08,
     yPercent: -6,
-    filter: "brightness(0.75)",
     ease: "none",
     scrollTrigger: { trigger: hero, start: "55% top", end: "bottom top", scrub: true },
   });

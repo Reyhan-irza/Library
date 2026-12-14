@@ -97,11 +97,15 @@ export function CoverArt({
   showText?: boolean;
 }) {
   const [bg, fg] = COVER_PALETTES[(book ? hash(book.title) : seed) % COVER_PALETTES.length];
+  // A cover link that no longer loads falls back to the typographic cover
+  // instead of showing the browser's broken-image icon.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
-  if (book?.coverUrl) {
+  if (book?.coverUrl && failedUrl !== book.coverUrl) {
+    const url = book.coverUrl;
     return (
       <div className={`vx-cover ${className}`} style={{ background: bg }}>
-        <img src={book.coverUrl} alt="" loading="lazy" decoding="async" />
+        <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailedUrl(url)} />
       </div>
     );
   }
