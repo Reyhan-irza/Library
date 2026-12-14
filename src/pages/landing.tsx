@@ -858,14 +858,15 @@ function landingChoreography(root: HTMLElement) {
   gsap.set(lid, { transformPerspective: 1800 });
 
   // Hero intro (the only timed motion on the page): headline rises out of its
-  // mask, the laptop lid swings most of the way open, people step in.
+  // mask, the laptop lid swings most of the way open, people step in. Kept
+  // short and overlapping so the first screen is complete in under a second.
   gsap
     .timeline({ defaults: { ease: "expo.out" } })
-    .from(q("[data-hero-line]"), { yPercent: 110, duration: 1.4, stagger: 0.12 })
-    .from(q("[data-hero-intro]"), { autoAlpha: 0, y: 24, duration: 1.1, stagger: 0.08 }, "<0.15")
-    .from(device, { autoAlpha: 0, y: 140, duration: 1.6 }, "<0.1")
-    .fromTo(lid, { rotateX: -100 }, { rotateX: -72, duration: 1.9, ease: "power3.out" }, "<0.25")
-    .from(q("[data-peep]"), { autoAlpha: 0, y: 30, duration: 1.1, stagger: 0.15 }, "-=1.2");
+    .from(q("[data-hero-line]"), { yPercent: 110, duration: 0.9, stagger: 0.07 })
+    .from(q("[data-hero-intro]"), { autoAlpha: 0, y: 16, duration: 0.7, stagger: 0.05 }, 0.1)
+    .from(device, { y: 70, duration: 1 }, 0)
+    .fromTo(lid, { rotateX: -100 }, { rotateX: -72, duration: 1.1, ease: "power3.out" }, 0.05)
+    .from(q("[data-peep]"), { autoAlpha: 0, y: 20, duration: 0.7, stagger: 0.08 }, 0.3);
 
   // Scrolling finishes opening the lid while the laptop rises to face you…
   gsap
@@ -887,6 +888,34 @@ function landingChoreography(root: HTMLElement) {
     ease: "none",
     scrollTrigger: { trigger: hero, start: "55% top", end: "bottom top", scrub: true },
   });
+
+  // Everything below the hero is off screen at first, so set it up after the
+  // first frames have painted. Doing it all up front blocked the main thread
+  // and delayed the hero intro on slower phones.
+  let restCleanup: (() => void) | undefined;
+  let cancelled = false;
+  const later = gsap.context(() => {});
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      if (cancelled) return;
+      later.add(() => {
+        restCleanup = landingBelowFold(root);
+      });
+      ScrollTrigger.sort();
+      ScrollTrigger.refresh();
+    });
+  });
+
+  return () => {
+    cancelled = true;
+    cancelAnimationFrame(frame);
+    later.revert();
+    restCleanup?.();
+  };
+}
+
+function landingBelowFold(root: HTMLElement) {
+  const q = gsap.utils.selector(root);
 
   // Statement: pin the chapter; each word lifts and lights up in turn.
   const statementText = q("[data-statement-text]")[0];
