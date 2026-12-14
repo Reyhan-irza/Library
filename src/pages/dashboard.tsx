@@ -78,8 +78,7 @@ export default function DashboardPage() {
   return (
     <div className="app-page space-y-7">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}>
-        <p className="vireon-page-kicker">Ruang kerja / hari ini</p>
-        <h1 className="vireon-page-title mt-1">
+        <h1 className="vireon-page-title">
           Dashboard
         </h1>
         <p className="text-sm text-muted-foreground mt-1">Ringkasan yang membantu tim perpustakaan melihat apa yang perlu ditindaklanjuti.</p>

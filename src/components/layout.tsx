@@ -149,20 +149,6 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         )}
       </div>
 
-      <div className="px-3 pt-4">
-        <div className="rounded-2xl bg-sidebar-foreground/[0.04] px-3.5 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/45">Ruang admin</span>
-            <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.12em] text-primary">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Aktif
-            </span>
-          </div>
-          <p className="mt-1.5 text-[11px] font-semibold text-sidebar-foreground">Kelola perpustakaan</p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-sidebar-foreground/45">Koleksi, anggota, dan peminjaman dalam satu ruang.</p>
-        </div>
-      </div>
-
       {/* Nav */}
       <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-0.5">
         {navSections.map((section, si) => (
@@ -305,8 +291,6 @@ function Header() {
 
       {/* Desktop page context */}
       <div className="hidden md:flex items-center gap-2 shrink-0">
-        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground/60">Workspace</span>
-        <ChevronRight size={12} className="text-muted-foreground/40" />
         <span className="text-sm font-semibold text-foreground">{pageLabels[location] ?? "Vireon Library"}</span>
       </div>
 
@@ -512,8 +496,7 @@ function Header() {
     >
       <DialogContent className="w-[calc(100vw-1.5rem)] max-w-2xl gap-0 overflow-hidden rounded-2xl border-border/80 bg-card p-0 shadow-2xl">
         <DialogHeader className="border-b border-border/70 bg-muted/20 px-5 py-4 pr-14 text-left sm:px-6 sm:py-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Pencarian global</p>
-          <DialogTitle className="mt-1 text-lg font-bold tracking-tight text-foreground">
+          <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
             Temukan data perpustakaan
           </DialogTitle>
           <DialogDescription className="mt-1 text-xs leading-relaxed text-muted-foreground">

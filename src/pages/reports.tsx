@@ -47,8 +47,7 @@ export default function ReportsPage() {
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="vireon-page-kicker">Analisis / ringkasan</p>
-          <h1 className="vireon-page-title mt-1">Laporan</h1>
+          <h1 className="vireon-page-title">Laporan</h1>
           <p className="text-sm text-muted-foreground mt-0.5">Statistik dan ringkasan Vireon Library</p>
         </div>
         <div className="flex gap-1 p-1 bg-muted rounded-xl">

@@ -330,8 +330,7 @@ export default function BorrowingsPage() {
     <div className="space-y-5">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <p className="vireon-page-kicker">Sirkulasi / antrean</p>
-          <h1 className="vireon-page-title mt-1">Peminjaman</h1>
+          <h1 className="vireon-page-title">Peminjaman</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{borrowings.filter((borrowing) => !["returned", "rejected", "cancelled"].includes(borrowing.status)).length} aktif</p>
         </div>
         <motion.button

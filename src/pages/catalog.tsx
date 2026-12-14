@@ -31,7 +31,7 @@ export default function CatalogPage() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [selectedBook, setSelectedBook] = useState<PublicCatalogBook | null>(null);
   const [requestResult, setRequestResult] = useState<string | null>(null);
-  const { data: books = [], isLoading, isError } = usePublicCatalog(search, categoryId, availableOnly);
+  const { data: books = [], isLoading, isError, refetch, isFetching } = usePublicCatalog(search, categoryId, availableOnly);
   const submitRequest = useSubmitPublicBorrowRequest();
 
   const categories = useMemo<CatalogCategory[]>(
@@ -80,9 +80,7 @@ export default function CatalogPage() {
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
         <div className="mb-8 max-w-2xl">
-          <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-700">Public catalog / 01</p>
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700">Katalog / koleksi</p>
-          <h1 className="mt-2 font-editorial text-4xl font-medium tracking-[-0.04em] text-slate-950 sm:text-5xl">
+          <h1 className="font-editorial text-4xl font-medium tracking-[-0.04em] text-slate-950 sm:text-5xl">
             Temukan buku untuk ruang belajarmu.
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-slate-500 sm:text-base">
@@ -149,8 +147,16 @@ export default function CatalogPage() {
         )}
 
         {isError && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
-            Katalog belum dapat dimuat. Pastikan migration Phase 2 sudah diterapkan di Supabase.
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+            <span>Katalog belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.</span>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-rose-700 shadow-sm hover:bg-rose-100 disabled:opacity-50"
+            >
+              {isFetching ? "Memuat…" : "Coba lagi"}
+            </button>
           </div>
         )}
 
