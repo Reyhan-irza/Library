@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { stopStaffPush } from '@/lib/push';
 import { setUser, clearUser, getUser } from '@/lib/auth';
@@ -270,6 +270,8 @@ export function usePublicCatalog(search: string, categoryId: number | null, avai
       if (error) throw error;
       return (data ?? []).map(mapPublicCatalogBook);
     },
+    // Keep the current list on screen while a new search or filter loads.
+    placeholderData: keepPreviousData,
   });
 }
 

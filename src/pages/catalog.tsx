@@ -1,9 +1,9 @@
 import { isNativeApp } from "@/lib/native";
 import VIREON_LOGO from "@/assets/logo";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { motion } from "framer-motion";
-import { ArrowLeft, BookOpen, CheckCircle2, Filter, Loader2, Search, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, BookOpen, CheckCircle2, Loader2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   usePublicCatalog,
@@ -11,6 +11,9 @@ import {
 } from "@/hooks/api";
 import type { PublicCatalogBook, PublicBorrowRequestInput } from "@/types";
 import AppModal from "@/components/ui/app-modal";
+import { GlassAmbient, GlassSurface } from "@/components/glass-surface";
+import { BookCover, coverPalette } from "@/components/book-cover";
+import { cn } from "@/lib/utils";
 
 const typeOptions = [
   { value: "PERSONAL", label: "Peminjaman Pribadi" },
@@ -19,14 +22,145 @@ const typeOptions = [
 
 type CatalogCategory = { id: number; name: string };
 
+const ORBS = [
+  { color: "hsl(158 55% 70%)", className: "-left-32 top-10 h-[460px] w-[460px]" },
+  { color: "hsl(40 92% 76%)", className: "right-[-10%] top-[28%] h-[420px] w-[420px]" },
+  { color: "hsl(200 85% 80%)", className: "left-[25%] top-[60%] h-[380px] w-[380px]" },
+];
+
+const cardSpring = { type: "spring" as const, stiffness: 300, damping: 30 };
+
 function availabilityLabel(book: PublicCatalogBook) {
   return book.availabilityStatus === "AVAILABLE"
     ? `${book.availableCopies} tersedia`
     : "Stok sedang habis";
 }
 
+function useDebounced<T>(value: T, delay: number) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebounced(value), delay);
+    return () => window.clearTimeout(id);
+  }, [value, delay]);
+  return debounced;
+}
+
+/** Segmented control with a glass pill that slides to the active option. */
+function Segmented<T extends string | number | null>({
+  id,
+  options,
+  value,
+  onChange,
+  label,
+  className,
+}: {
+  id: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cn("flex gap-1", className)}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={String(option.value)}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "relative h-9 shrink-0 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
+              active ? "text-white" : "text-slate-600 hover:text-slate-900",
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId={`${id}-pill`}
+                className="absolute inset-0 rounded-full bg-emerald-800 shadow-[0_6px_16px_-6px_rgb(6_78_59/0.6),inset_0_1px_0_rgb(255_255_255/0.25)]"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+              />
+            )}
+            <span className="relative whitespace-nowrap">{option.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function CoverStage({ book }: { book: PublicCatalogBook }) {
+  const [imageOk, setImageOk] = useState(false);
+  const [bg] = coverPalette(book.title);
+  return (
+    <div
+      className="relative flex h-44 items-center sm:h-52 justify-center overflow-hidden rounded-[16px]"
+      style={{ background: `linear-gradient(160deg, ${bg}33, ${bg}14)` }}
+    >
+      {book.coverUrl && imageOk && (
+        <img
+          src={book.coverUrl}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl saturate-150"
+        />
+      )}
+      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-white/50 to-transparent" />
+      <BookCover
+        title={book.title}
+        author={book.author}
+        coverUrl={book.coverUrl}
+        onImageState={setImageOk}
+        className="relative h-[80%] aspect-[2/3] rounded-[6px] shadow-[0_18px_30px_-14px_rgb(15_23_42/0.6),0_2px_4px_rgb(15_23_42/0.2)] transition-transform duration-500 ease-[cubic-bezier(.22,1,.36,1)] group-hover:-translate-y-2 group-hover:-rotate-2 group-hover:scale-[1.03]"
+      />
+    </div>
+  );
+}
+
+function BookCard({ book, onRequest }: { book: PublicCatalogBook; onRequest: () => void }) {
+  const available = book.availabilityStatus === "AVAILABLE";
+  return (
+    <GlassSurface tilt={4} className="group flex h-full flex-col p-2.5">
+      <CoverStage book={book} />
+      <div className="flex flex-1 flex-col px-2.5 pb-2 pt-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-bold text-slate-900">{book.title}</h2>
+            <p className="mt-0.5 truncate text-sm text-slate-500">{book.author}</p>
+          </div>
+          <span className={cn(
+            "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold",
+            available ? "bg-emerald-600/10 text-emerald-800" : "bg-slate-900/5 text-slate-500",
+          )}>
+            {availabilityLabel(book)}
+          </span>
+        </div>
+        <p className="mt-3 line-clamp-2 min-h-10 text-xs leading-relaxed text-slate-500">
+          {book.description || "Detail koleksi tersedia setelah buku dibuka."}
+        </p>
+        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+          <span className="truncate text-[11px] font-medium text-slate-400">{book.categoryName || "Tanpa kategori"}</span>
+          <button
+            type="button"
+            onClick={onRequest}
+            disabled={!available}
+            className="shrink-0 rounded-full bg-emerald-800 px-4 py-2 text-xs font-bold text-white shadow-[0_8px_18px_-8px_rgb(6_78_59/0.7),inset_0_1px_0_rgb(255_255_255/0.2)] transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+          >
+            Ajukan Peminjaman
+          </button>
+        </div>
+      </div>
+    </GlassSurface>
+  );
+}
+
 export default function CatalogPage() {
-  const [search, setSearch] = useState("");
+  const reduce = useReducedMotion();
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query, 250);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [availableOnly, setAvailableOnly] = useState(false);
   const [selectedBook, setSelectedBook] = useState<PublicCatalogBook | null>(null);
@@ -34,18 +168,22 @@ export default function CatalogPage() {
   const { data: books = [], isLoading, isError, refetch, isFetching } = usePublicCatalog(search, categoryId, availableOnly);
   const submitRequest = useSubmitPublicBorrowRequest();
 
-  const categories = useMemo<CatalogCategory[]>(
-    () => {
-      const byId = new Map<number, CatalogCategory>();
+  // Categories come from the books that were loaded. Keep the ones already seen
+  // so the list does not shrink to a single chip once a category is picked.
+  const [categories, setCategories] = useState<CatalogCategory[]>([]);
+  useEffect(() => {
+    setCategories((current) => {
+      const byId = new Map(current.map((category) => [category.id, category]));
+      let changed = false;
       books.forEach((book) => {
-        if (book.categoryId && book.categoryName) {
+        if (book.categoryId && book.categoryName && !byId.has(book.categoryId)) {
           byId.set(book.categoryId, { id: book.categoryId, name: book.categoryName });
+          changed = true;
         }
       });
-      return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
-    },
-    [books],
-  );
+      return changed ? Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name)) : current;
+    });
+  }, [books]);
 
   function handleSubmit(input: PublicBorrowRequestInput) {
     submitRequest.mutate(input, {
@@ -58,8 +196,10 @@ export default function CatalogPage() {
   }
 
   return (
-    <main className="vireon-public-catalog min-h-screen bg-[#fbfaf6] text-slate-900">
-      <header className="border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
+    <main className="vireon-public-catalog relative isolate min-h-screen overflow-x-clip bg-[#fbfaf6] text-slate-900">
+      <GlassAmbient orbs={ORBS} />
+
+      <header className="sticky top-0 z-30 border-b border-white/60 bg-white/55 shadow-[0_1px_0_rgb(15_23_42/0.04)] backdrop-blur-2xl backdrop-saturate-150">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           {isNativeApp ? (
             <span className="inline-flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em] text-slate-900">
@@ -71,7 +211,7 @@ export default function CatalogPage() {
             </Link>
           )}
           {!isNativeApp && (
-            <Link href="/request-status" className="text-sm font-semibold text-emerald-700 hover:text-emerald-800">
+            <Link href="/request-status" className="rounded-full px-3 py-1.5 text-sm font-semibold text-emerald-800 transition hover:bg-white/70">
               Cek Status Peminjaman
             </Link>
           )}
@@ -79,7 +219,12 @@ export default function CatalogPage() {
       </header>
 
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-        <div className="mb-8 max-w-2xl">
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          className="mb-8 max-w-2xl"
+        >
           <h1 className="font-editorial text-4xl font-medium tracking-[-0.04em] text-slate-950 sm:text-5xl">
             Temukan buku untuk ruang belajarmu.
           </h1>
@@ -87,67 +232,91 @@ export default function CatalogPage() {
             Jelajahi koleksi yang tersedia dan ajukan peminjaman tanpa membuat akun.
             Admin akan meninjau request sebelum buku dipinjam.
           </p>
-        </div>
+        </motion.div>
 
-        <div className="mb-7 grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_12px_40px_-24px_rgba(15,23,42,0.28)] sm:grid-cols-[1fr_auto_auto]">
-          <label className="relative block">
-            <span className="sr-only">Cari buku</span>
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari judul, pengarang, ISBN, atau kode buku"
-              className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-500/10"
-            />
-          </label>
-          <label className="relative block">
-            <span className="sr-only">Filter kategori</span>
-            <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <select
-              value={categoryId ?? ""}
-              onChange={(event) => setCategoryId(event.target.value ? Number(event.target.value) : null)}
-              className="h-11 w-full min-w-[170px] rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-8 text-sm outline-none transition focus:border-emerald-400 focus:bg-white"
-            >
-              <option value="">Semua kategori</option>
-              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={() => setAvailableOnly((value) => !value)}
-            aria-pressed={availableOnly}
-            className={`h-11 rounded-xl border px-4 text-sm font-semibold transition ${
-              availableOnly
-                ? "border-emerald-600 bg-emerald-700 text-white"
-                : "border-slate-200 bg-slate-50/70 text-slate-600 hover:border-emerald-300"
-            }`}
-          >
-            {availableOnly ? "Tersedia saja" : "Semua status"}
-          </button>
-        </div>
-
-        {requestResult && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-7 flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
-              <div>
-                <p className="text-sm font-bold text-emerald-900">Request berhasil dikirim.</p>
-                <p className="mt-0.5 text-sm text-emerald-800">Simpan kode ini untuk memeriksa status peminjaman:</p>
-                <p className="mt-2 font-mono text-lg font-extrabold tracking-wider text-emerald-900">{requestResult}</p>
-              </div>
+        <motion.div
+          initial={reduce ? false : { opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-20 mb-7 md:sticky md:top-20"
+        >
+          <GlassSurface spotlight={false} className="p-2.5 [--lg-radius:24px]">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <label className="relative block flex-1">
+                <span className="sr-only">Cari buku</span>
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Cari judul, pengarang, ISBN, atau kode buku"
+                  className="h-11 w-full rounded-full border border-white/70 bg-white/60 pl-10 pr-10 text-sm shadow-[inset_0_1px_2px_rgb(15_23_42/0.06)] outline-none transition placeholder:text-slate-400 focus:border-emerald-400/70 focus:bg-white/90 focus:ring-4 focus:ring-emerald-500/10"
+                />
+                <AnimatePresence>
+                  {query && (
+                    <motion.button
+                      type="button"
+                      aria-label="Hapus pencarian"
+                      onClick={() => setQuery("")}
+                      initial={{ opacity: 0, scale: 0.6 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.6 }}
+                      className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 hover:bg-slate-900/5 hover:text-slate-700"
+                    >
+                      <X className="h-4 w-4" />
+                    </motion.button>
+                  )}
+                </AnimatePresence>
+              </label>
+              <Segmented<"all" | "yes">
+                id="catalog-availability"
+                label="Status buku"
+                value={availableOnly ? "yes" : "all"}
+                onChange={(value) => setAvailableOnly(value === "yes")}
+                options={[{ value: "all", label: "Semua status" }, { value: "yes", label: "Tersedia saja" }]}
+                className="self-start rounded-full bg-slate-900/[0.04] p-1 sm:self-auto"
+              />
             </div>
-            <Link href="/request-status" className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">
-              Cek status
-            </Link>
-          </motion.div>
-        )}
+            {categories.length > 0 && (
+              <div className="lg-scroll-x -mx-2.5 mt-2 overflow-x-auto px-2.5">
+                <Segmented<number | null>
+                  id="catalog-category"
+                  label="Kategori"
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  options={[{ value: null, label: "Semua kategori" }, ...categories.map((category) => ({ value: category.id, label: category.name }))]}
+                />
+              </div>
+            )}
+          </GlassSurface>
+        </motion.div>
+
+        <AnimatePresence>
+          {requestResult && (
+            <motion.div
+              initial={{ opacity: 0, y: -8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8 }}
+              className="mb-7"
+            >
+              <GlassSurface spotlight={false} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+                  <div>
+                    <p className="text-sm font-bold text-emerald-900">Request berhasil dikirim.</p>
+                    <p className="mt-0.5 text-sm text-emerald-800">Simpan kode ini untuk memeriksa status peminjaman:</p>
+                    <p className="mt-2 font-mono text-lg font-extrabold tracking-wider text-emerald-900">{requestResult}</p>
+                  </div>
+                </div>
+                <Link href="/request-status" className="inline-flex shrink-0 items-center justify-center rounded-full bg-emerald-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-900">
+                  Cek status
+                </Link>
+              </GlassSurface>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {isError && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-5 text-sm text-rose-700">
             <span>Katalog belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.</span>
             <button
               type="button"
@@ -160,70 +329,46 @@ export default function CatalogPage() {
           </div>
         )}
 
+        {!isLoading && !isError && (
+          <p className="mb-4 flex items-center gap-2 text-xs font-medium text-slate-500" aria-live="polite">
+            {books.length.toLocaleString("id-ID")} buku
+            {isFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
+          </p>
+        )}
+
         {isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-72 animate-pulse rounded-2xl bg-slate-200/70" />)}
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div key={index} className="lg-surface lg-shimmer h-[360px] p-2.5">
+                <div className="h-52 rounded-[16px] bg-slate-900/[0.05]" />
+                <div className="mt-5 h-4 w-2/3 rounded-full bg-slate-900/[0.06]" />
+                <div className="mt-2 h-3 w-1/3 rounded-full bg-slate-900/[0.05]" />
+              </div>
+            ))}
           </div>
         ) : !books.length && !isError ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+          <GlassSurface spotlight={false} className="p-12 text-center">
             <BookOpen className="mx-auto h-8 w-8 text-slate-300" />
             <p className="mt-3 text-sm font-semibold text-slate-700">Buku tidak ditemukan</p>
             <p className="mt-1 text-sm text-slate-500">Coba ubah kata kunci atau filter yang digunakan.</p>
-          </div>
+          </GlassSurface>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {books.map((book) => (
-              <motion.article
-                key={book.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_12px_32px_-24px_rgba(15,23,42,0.38)] transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-22px_rgba(15,23,42,0.35)]"
-              >
-                  <div className="relative flex h-44 items-center justify-center overflow-hidden bg-[linear-gradient(135deg,#e3f2e9,#f6f0e3)] p-5">
-                  {book.coverUrl ? (
-                      <>
-                        <BookOpen className="h-12 w-12 text-emerald-700/35" />
-                        <img
-                          src={book.coverUrl}
-                          alt={`Sampul ${book.title}`}
-                          onError={(event) => { event.currentTarget.style.display = "none"; }}
-                          className="absolute inset-0 mx-auto h-full max-w-[120px] rounded-lg object-cover shadow-lg"
-                        />
-                      </>
-                  ) : (
-                    <BookOpen className="h-12 w-12 text-emerald-700/35" />
-                  )}
-                </div>
-                <div className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h2 className="truncate text-base font-bold text-slate-900">{book.title}</h2>
-                      <p className="mt-1 truncate text-sm text-slate-500">{book.author}</p>
-                    </div>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${
-                      book.availabilityStatus === "AVAILABLE" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-                    }`}>
-                      {availabilityLabel(book)}
-                    </span>
-                  </div>
-                  <p className="mt-3 line-clamp-2 min-h-10 text-xs leading-relaxed text-slate-500">
-                    {book.description || "Detail koleksi tersedia setelah buku dibuka."}
-                  </p>
-                  <div className="mt-4 flex items-center justify-between gap-3">
-                    <span className="text-[11px] text-slate-400">{book.categoryName || "Tanpa kategori"}</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBook(book)}
-                      className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300"
-                      disabled={book.availabilityStatus !== "AVAILABLE"}
-                    >
-                      Ajukan Peminjaman
-                    </button>
-                  </div>
-                </div>
-              </motion.article>
-            ))}
-          </div>
+          <motion.div layout={!reduce} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <AnimatePresence mode="popLayout" initial={!reduce}>
+              {books.map((book, index) => (
+                <motion.article
+                  key={book.id}
+                  layout={!reduce}
+                  initial={reduce ? false : { opacity: 0, y: 18, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.94, transition: { duration: 0.18 } }}
+                  transition={{ ...cardSpring, delay: Math.min(index, 8) * 0.035 }}
+                >
+                  <BookCard book={book} onRequest={() => setSelectedBook(book)} />
+                </motion.article>
+              ))}
+            </AnimatePresence>
+          </motion.div>
         )}
       </div>
 
