@@ -123,7 +123,7 @@ const DEFAULTS: Record<EmptyVariant, { title: string; description: string }> = {
   books:      { title: "Belum ada buku",        description: "Mulai tambahkan koleksi buku ke perpustakaan." },
   members:    { title: "Belum ada anggota",      description: "Daftarkan anggota baru untuk mulai meminjam buku." },
   staff:      { title: "Belum ada staff",        description: "Tambahkan staff untuk membantu pengelolaan perpustakaan." },
-  borrowings: { title: "Belum ada peminjaman",   description: "Semua buku ada di rak — belum ada yang dipinjam." },
+  borrowings: { title: "Belum ada peminjaman",   description: "Semua buku masih ada di rak." },
   categories: { title: "Belum ada kategori",     description: "Tambahkan kategori untuk mengelompokkan koleksi buku." },
   racks:      { title: "Belum ada rak",          description: "Tambahkan rak untuk menata fisik koleksi buku." },
   favorites:  { title: "Belum ada favorit",      description: "Tandai buku yang kamu sukai untuk akses cepat." },

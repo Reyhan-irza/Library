@@ -59,7 +59,7 @@ export default function ProfilePage() {
         <div>
           <h1 className="vireon-page-title">Profil akun</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-            Informasi akun dan pengaturan kata sandi Anda.
+            Data akun, kata sandi, dan tampilan aplikasi.
           </p>
         </div>
       </div>

@@ -144,8 +144,8 @@ function DownloadHero() {
         <div className="mx-auto mt-10 flex max-w-[640px] items-start gap-3 rounded-2xl bg-[#f5f5f7] px-5 py-4 text-left text-[0.9375rem] text-[#424245]">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#0a8a63]" aria-hidden="true" />
           <p>
-            Aplikasi ini dibagikan langsung, tidak lewat Play Store. Android mungkin meminta izin sekali sebelum memasang
-            — itu normal untuk aplikasi di luar toko.
+            Aplikasi ini dibagikan langsung, tidak lewat Play Store. Android mungkin meminta izin sekali sebelum memasang.
+            Itu normal untuk aplikasi di luar toko.
           </p>
         </div>
       </div>
@@ -239,7 +239,7 @@ function BuildForYou() {
             </h2>
             <p className="vx-lead mt-5 max-w-[40ch]">
               VIREON berawal dari proyek pribadi. Sistem serupa bisa dibuatkan untuk
-              perpustakaan sekolah, taman baca, atau komunitasmu — lengkap dengan web dan aplikasi Android.
+              perpustakaan sekolah, taman baca, atau komunitasmu, lengkap dengan web dan aplikasi Android.
             </p>
           </Reveal>
 
