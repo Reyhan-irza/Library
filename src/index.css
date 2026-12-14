@@ -1298,3 +1298,11 @@ body:has(.landing-shell)::before {
     transition: none;
   }
 }
+/* The command palette input sits inside a box that already shows focus
+   (focus-within), so the input itself draws no second ring. */
+[cmdk-input]:focus,
+[cmdk-input]:focus-visible,
+.vireon-workspace [cmdk-input]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
