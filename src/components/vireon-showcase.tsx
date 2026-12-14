@@ -416,7 +416,7 @@ export function GlobalNav({ dock = false }: { dock?: boolean }) {
 
 // ─── Contact ─────────────────────────────────────────────────────────────────
 
-export const PORTFOLIO_URL = "https://reyhan-portfolio-drab.vercel.app";
+export const PORTFOLIO_URL = "https://www.vierlykirk.my.id";
 export const GITHUB_URL = "https://github.com/Reyhan-irza";
 export const WHATSAPP_NUMBER = "6281385242876";
 
