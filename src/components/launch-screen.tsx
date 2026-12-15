@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
 import { motion } from "framer-motion";
 import VIREON_LOGO from "@/assets/logo";
+import "@/styles/loader.css";
 
 const SPOKES = 8;
 
@@ -20,42 +22,64 @@ export function ActivityIndicator({ className = "" }: { className?: string }) {
   );
 }
 
-/** Launch screen shown while the session is restored. */
-export function LaunchScreen() {
+/** VIREON loader: an open book whose pages turn one after another. */
+export function BookLoader({ size = "md", className = "" }: { size?: "md" | "sm"; className?: string }) {
+  return (
+    <div className={`vl-loader ${className}`} data-size={size} aria-hidden="true">
+      <div className="vl-book">
+        <div className="vl-cover" />
+        <div className="vl-page vl-page-left"><div className="vl-lines" /></div>
+        <div className="vl-page vl-page-right"><div className="vl-lines" /></div>
+        {[0, 0.16, 0.32].map((delay, index) => (
+          <div
+            key={delay}
+            className="vl-turn"
+            data-extra={index > 0 ? "" : undefined}
+            style={{ "--vl-d": delay } as CSSProperties}
+          >
+            <div className="vl-face"><div className="vl-lines" /></div>
+            <div className="vl-face vl-face-back"><div className="vl-lines" /></div>
+          </div>
+        ))}
+        <div className="vl-spine" />
+      </div>
+      <div className="vl-shadow" />
+    </div>
+  );
+}
+
+const WORD = "VIREON";
+
+/**
+ * Full-screen loader for app start and for pages that are still downloading.
+ * `still` skips the entrance so it can take over from the launch screen
+ * without a visible jump.
+ */
+export function LaunchScreen({ still = false, label = "Memuat aplikasi" }: { still?: boolean; label?: string }) {
   return (
     <motion.div
       className="ios-splash"
       role="status"
-      aria-label="Memuat aplikasi"
+      aria-label={label}
       exit={{ opacity: 0, scale: 1.03 }}
-      transition={{ duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
+      transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
     >
       <div className="flex flex-col items-center">
         <motion.div
-          className="ios-app-icon"
-          initial={{ scale: 0.82, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 260, damping: 22 }}
+          initial={still ? false : { scale: 0.86, opacity: 0, y: 10 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 240, damping: 22 }}
         >
-          <img src={VIREON_LOGO} alt="" className="h-12 w-12 object-contain" decoding="sync" />
+          <BookLoader />
         </motion.div>
-        <motion.p
-          className="mt-5 text-[17px] font-semibold tracking-[-0.02em] text-foreground"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.12, duration: 0.5, ease: [0.32, 0.72, 0, 1] }}
-        >
-          VIREON
-        </motion.p>
-        <motion.p
-          className="mt-0.5 text-[13px] text-muted-foreground"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2, duration: 0.5 }}
-        >
-          Library
-        </motion.p>
-        <ActivityIndicator className="mt-10" />
+        <p className="vl-word mt-4" aria-hidden="true">
+          {WORD.split("").map((letter, index) => (
+            <span key={index} style={still ? { animation: "none", opacity: 1, transform: "none" } : { animationDelay: `${0.18 + index * 0.05}s` }}>
+              {letter}
+            </span>
+          ))}
+        </p>
+        <div className="vl-progress mt-5" />
       </div>
     </motion.div>
   );

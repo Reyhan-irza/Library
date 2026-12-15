@@ -10,7 +10,6 @@ import { LaunchScreen, MissingConfigScreen } from "@/components/launch-screen";
 import { AppToaster } from "@/components/app-toaster";
 
 import { NativeGuestShell } from "@/components/guest-tab-bar";
-import { ActivityIndicator } from "@/components/launch-screen";
 
 // Every page is its own chunk: the app only downloads and parses the screen
 // it is showing (the Android app never needs the landing page or GSAP).
@@ -67,9 +66,7 @@ function prefetchLikelyPages() {
 
 function RouteFallback() {
   return (
-    <div className="grid min-h-[60vh] place-items-center" role="status" aria-label="Memuat halaman">
-      <ActivityIndicator />
-    </div>
+    <LaunchScreen still label="Memuat halaman" />
   );
 }
 
