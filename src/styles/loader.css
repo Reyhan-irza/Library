@@ -1,0 +1,236 @@
+/* VIREON loader: an open book whose pages turn one after another.
+   Built from plain elements with CSS 3D so it runs before any JS animation
+   library has loaded. */
+
+.vl-loader {
+  --vl-cover: #1f5a43;
+  --vl-cover-edge: #163f2f;
+  --vl-paper: #fbf8f1;
+  --vl-paper-shade: #ece5d6;
+  --vl-ink: rgb(31 77 58 / 0.22);
+  --vl-ink-strong: rgb(31 77 58 / 0.38);
+  --vl-turn: 2.6s;
+  --vl-w: 46px; /* one page */
+  --vl-h: 62px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--vl-w) * 2 + 20px);
+  height: calc(var(--vl-h) + 34px);
+}
+
+.vl-loader[data-size="sm"] {
+  --vl-w: 28px;
+  --vl-h: 38px;
+}
+
+.dark .vl-loader {
+  --vl-cover: #2f8a66;
+  --vl-cover-edge: #1f5a43;
+  --vl-paper: #e9e3d4;
+  --vl-paper-shade: #d4ccb8;
+}
+
+/* The book bobs gently; its shadow tightens as it rises. */
+.vl-book {
+  position: relative;
+  width: calc(var(--vl-w) * 2);
+  height: var(--vl-h);
+  perspective: 420px;
+  transform-style: preserve-3d;
+  animation: vl-bob var(--vl-turn) ease-in-out infinite;
+}
+
+.vl-shadow {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: calc(var(--vl-w) * 1.9);
+  height: 8px;
+  margin-left: calc(var(--vl-w) * -0.95);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(15 23 42 / 0.22), transparent);
+  animation: vl-shadow var(--vl-turn) ease-in-out infinite;
+}
+
+/* Hard cover peeking out behind the pages. */
+.vl-cover {
+  position: absolute;
+  inset: -4px -5px -5px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, var(--vl-cover), var(--vl-cover-edge));
+  box-shadow: 0 10px 22px -12px rgb(15 23 42 / 0.55);
+  transform: translateZ(-2px);
+}
+
+.vl-page,
+.vl-turn {
+  position: absolute;
+  top: 0;
+  width: var(--vl-w);
+  height: var(--vl-h);
+  background: var(--vl-paper);
+}
+
+.vl-page-left {
+  left: 0;
+  border-radius: 3px 1px 1px 3px;
+  background: linear-gradient(90deg, var(--vl-paper) 70%, var(--vl-paper-shade));
+}
+
+.vl-page-right {
+  right: 0;
+  border-radius: 1px 3px 3px 1px;
+  background: linear-gradient(270deg, var(--vl-paper) 70%, var(--vl-paper-shade));
+}
+
+/* Text lines printed on a page. */
+.vl-lines {
+  position: absolute;
+  inset: 18% 16% 16%;
+  background:
+    linear-gradient(var(--vl-ink-strong), var(--vl-ink-strong)) 0 0 / 70% 2px no-repeat,
+    repeating-linear-gradient(180deg, var(--vl-ink) 0 1.5px, transparent 1.5px 6px) 0 8px / 100% calc(100% - 8px) no-repeat;
+}
+
+.vl-loader[data-size="sm"] .vl-lines {
+  background:
+    repeating-linear-gradient(180deg, var(--vl-ink) 0 1.5px, transparent 1.5px 5px);
+}
+
+.vl-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 6px;
+  margin-left: -3px;
+  background: linear-gradient(90deg, transparent, rgb(15 23 42 / 0.12), transparent);
+  transform: translateZ(0.5px);
+}
+
+/* A page that turns from right to left around the spine. */
+.vl-turn {
+  left: 50%;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+  animation: vl-turn var(--vl-turn) cubic-bezier(0.55, 0.06, 0.3, 1) infinite;
+  animation-delay: calc(var(--vl-turn) * var(--vl-d, 0));
+}
+
+
+.vl-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 1px 3px 3px 1px;
+  background: var(--vl-paper);
+  overflow: hidden;
+}
+
+.vl-face-back {
+  transform: rotateY(180deg);
+  border-radius: 3px 1px 1px 3px;
+}
+
+/* Light and shade move across the page as it bends. */
+.vl-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(15 23 42 / 0.16), transparent 45%, rgb(255 255 255 / 0.4));
+  opacity: 0;
+  animation: vl-shade var(--vl-turn) ease-in-out infinite;
+  animation-delay: calc(var(--vl-turn) * var(--vl-d, 0));
+}
+
+@keyframes vl-turn {
+  0% { transform: translateZ(1px) rotateY(0deg) skewY(0deg); opacity: 0; }
+  6% { opacity: 1; }
+  38% { transform: translateZ(1px) rotateY(-92deg) skewY(-3deg); }
+  62% { transform: translateZ(1px) rotateY(-180deg) skewY(0deg); opacity: 1; }
+  74%, 100% { transform: translateZ(1px) rotateY(-180deg) skewY(0deg); opacity: 0; }
+}
+
+@keyframes vl-shade {
+  0%, 8% { opacity: 0; }
+  38% { opacity: 1; }
+  62%, 100% { opacity: 0; }
+}
+
+@keyframes vl-bob {
+  0%, 100% { transform: translateY(0) rotateX(14deg); }
+  50% { transform: translateY(-4px) rotateX(18deg); }
+}
+
+@keyframes vl-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 1; }
+  50% { transform: scaleX(0.86); opacity: 0.7; }
+}
+
+/* Wordmark under the book on the launch screen. */
+.vl-word {
+  display: flex;
+  gap: 0.02em;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: hsl(var(--foreground));
+}
+
+.vl-word span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: vl-letter 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes vl-letter {
+  to { opacity: 1; transform: none; }
+}
+
+/* Thin bar that keeps moving while the app waits. */
+.vl-progress {
+  position: relative;
+  width: 112px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: hsl(var(--foreground) / 0.08);
+}
+
+.vl-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--vireon-green, #0a8a63), transparent);
+  animation: vl-progress 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes vl-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vl-book,
+  .vl-shadow,
+  .vl-face::after {
+    animation: none;
+  }
+  .vl-turn {
+    animation: vl-still 1.6s ease-in-out infinite alternate;
+    transform: translateZ(1px);
+  }
+  .vl-turn[data-extra] { display: none; }
+  .vl-word span { animation: none; opacity: 1; transform: none; }
+  .vl-progress::after { animation: vl-still 1.6s ease-in-out infinite alternate; width: 100%; }
+}
+
+@keyframes vl-still {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}

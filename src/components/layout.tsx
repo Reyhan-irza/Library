@@ -1,5 +1,5 @@
 import { Suspense, useState, useEffect, useRef } from "react";
-import { ActivityIndicator } from "@/components/launch-screen";
+import { BookLoader } from "@/components/launch-screen";
 import VIREON_LOGO from "@/assets/logo";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence, useDragControls, useReducedMotion, type PanInfo } from "framer-motion";
@@ -904,7 +904,7 @@ export default function Layout({ children }: LayoutProps) {
             <Suspense
               fallback={
                 <div className="grid min-h-[50vh] place-items-center" role="status" aria-label="Memuat halaman">
-                  <ActivityIndicator />
+                  <BookLoader size="sm" />
                 </div>
               }
             >
