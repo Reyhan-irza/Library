@@ -1,5 +1,5 @@
 /**
- * VIREON — staff login.
+ * VIREON staff login.
  *
  * Same visual language as the public landing page (soft aurora, large
  * display type, one green accent). The book mascot sits on the sign-in card
@@ -16,7 +16,15 @@ import { Eye, EyeOff, Loader2, ArrowRight, ChevronLeft, AlertCircle, Mail, KeyRo
 import VIREON_LOGO from "@/assets/logo";
 import { useLogin, useLandingStats } from "@/hooks/api";
 import { PrivacyBook, type PrivacyBookState } from "@/components/login-illustration";
+import { GlassAmbient, GlassSurface } from "@/components/glass-surface";
 import "./landing.css";
+
+// Coloured light behind the sign-in card, for the glass to bend.
+const LOGIN_ORBS = [
+  { color: "hsl(158 62% 62%)", className: "right-[6%] top-[14%] h-[360px] w-[360px]" },
+  { color: "hsl(36 95% 72%)", className: "right-[24%] top-[46%] h-[300px] w-[300px]" },
+  { color: "hsl(205 90% 76%)", className: "left-[8%] bottom-[2%] h-[340px] w-[340px]" },
+];
 
 // ── Animation helpers ────────────────────────────────────────────────────────
 
@@ -151,7 +159,7 @@ export default function LoginPage() {
         : "Masuk dengan akun staf perpustakaan.";
 
   const inputClass =
-    "peer h-12 w-full rounded-2xl border border-transparent bg-[#f2f2f4] pl-11 text-[15px] text-[#1d1d1f] placeholder:text-[#a1a1a6] transition-[background-color,border-color,box-shadow] duration-150 focus:border-[#0a8a63]/45 focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0a8a63]/10 aria-[invalid=true]:border-rose-300";
+    "peer h-12 w-full rounded-2xl border border-white/80 bg-white/55 pl-11 text-[15px] text-[#1d1d1f] shadow-[inset_0_1px_2px_rgba(15,23,42,0.07),0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md placeholder:text-[#8e8e93] transition-[background-color,border-color,box-shadow] duration-200 focus:border-[#0a8a63]/45 focus:bg-white/90 focus:outline-none focus:ring-4 focus:ring-[#0a8a63]/10 aria-[invalid=true]:border-rose-300";
   const iconClass =
     "pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#a1a1a6] transition-colors duration-150 peer-focus:text-[#0a8a63]";
   const numberFormat = new Intl.NumberFormat("id-ID");
@@ -164,7 +172,8 @@ export default function LoginPage() {
     : null;
 
   return (
-    <main className="vx vx-aurora flex min-h-[100dvh] flex-col bg-white">
+    <main className="vx vx-aurora relative isolate flex min-h-[100dvh] flex-col overflow-x-clip bg-white">
+      <GlassAmbient orbs={LOGIN_ORBS} />
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <header className="mx-auto flex h-14 w-full max-w-[1120px] items-center justify-between px-5 sm:px-8">
         <Link
@@ -187,15 +196,15 @@ export default function LoginPage() {
       <div className="mx-auto grid w-full max-w-[1120px] flex-1 items-center gap-6 px-5 pb-10 pt-4 sm:px-8 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-20 lg:pb-16">
         {/* Copy */}
         <motion.div {...fadeUp(0, reduced)} className="text-center lg:text-left">
-          <p className="vx-eyebrow text-[15px] sm:text-[17px]">Ruang kerja staf</p>
-          <h1 className="mt-2 text-[2.25rem] font-bold leading-[1.04] tracking-[-0.04em] text-[#1d1d1f] sm:text-[3rem] lg:text-[4.25rem]">
+          <h1 className="text-[2.25rem] font-bold leading-[1.04] tracking-[-0.04em] text-[#1d1d1f] sm:text-[3rem] lg:text-[4.25rem]">
             Masuk ke <span className="vx-gradient-text block">ruang kerja.</span>
           </h1>
           <p className="mx-auto mt-3 max-w-[36ch] text-[16px] leading-[1.45] text-[#6e6e73] sm:text-[18px] lg:mx-0 lg:mt-5 lg:text-[21px]">
             Kelola koleksi, anggota, dan peminjaman dari satu tempat.
           </p>
           {statItems && (
-            <dl className="mt-12 hidden max-w-[520px] grid-cols-3 divide-x divide-black/[0.08] lg:grid">
+            <GlassSurface spotlight={false} className="mt-12 hidden max-w-[520px] px-6 py-5 [--lg-radius:22px] lg:block">
+            <dl className="grid grid-cols-3 divide-x divide-black/[0.08]">
               {statItems.map((item) => (
                 <div key={item.label} className="pl-6 first:pl-0">
                   <dd className="text-[30px] font-semibold tracking-[-0.03em] text-[#1d1d1f]">
@@ -205,6 +214,7 @@ export default function LoginPage() {
                 </div>
               ))}
             </dl>
+            </GlassSurface>
           )}
         </motion.div>
 
@@ -219,7 +229,7 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="relative rounded-[30px] border border-white/70 bg-white/80 px-6 pb-7 pt-[70px] shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_30px_70px_-28px_rgba(6,60,42,0.35),0_8px_24px_-12px_rgba(0,0,0,0.12)] backdrop-blur-2xl sm:px-9 sm:pb-9">
+          <GlassSurface tilt={2.5} className="lg-login-card px-6 pb-7 pt-[70px] [--lg-radius:30px] sm:px-9 sm:pb-9">
             <div className="text-center">
               <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Selamat datang kembali</h2>
               <motion.p
@@ -335,7 +345,7 @@ export default function LoginPage() {
                     className="overflow-hidden"
                     role="alert"
                   >
-                    <div className="flex items-start gap-2.5 rounded-2xl bg-rose-50 px-4 py-3">
+                    <div className="flex items-start gap-2.5 rounded-2xl border border-rose-200/70 bg-rose-50/80 px-4 py-3 backdrop-blur-md">
                       <AlertCircle className="mt-[2px] h-4 w-4 flex-shrink-0 text-rose-500" aria-hidden="true" />
                       <p className="text-[13.5px] leading-snug text-rose-700">{authError}</p>
                     </div>
@@ -346,7 +356,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={!isSubmittable}
-                className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0a8a63] text-[16px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(10,138,99,0.6)] transition-[background-color,transform,opacity] duration-150 hover:bg-[#087553] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a8a63] focus-visible:ring-offset-2"
+                className="lg-cta mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#0a8a63] text-[16px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(10,138,99,0.6)] transition-[background-color,transform,opacity] duration-150 hover:bg-[#087553] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a8a63] focus-visible:ring-offset-2"
               >
                 {login.isPending ? (
                   <>
@@ -367,7 +377,7 @@ export default function LoginPage() {
               <br />
               Lupa password? Hubungi admin.
             </p>
-          </div>
+          </GlassSurface>
         </motion.div>
       </div>
 
